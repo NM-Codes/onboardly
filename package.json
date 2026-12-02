@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "db:migrate:local": "wrangler d1 migrations apply onboardly --local"
+    "db:migrate:local": "wrangler d1 migrations apply onboardly --local",
+    "db:seed:local": "wrangler d1 execute onboardly --local --file seed/dev-chas-academy.sql"
   },
   "repository": {
     "type": "git",

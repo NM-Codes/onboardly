@@ -1,4 +1,6 @@
 import { Navigate, NavLink, Outlet, Route, Routes } from "react-router";
+import { AdminStudentDetail } from "./pages/AdminStudentDetail";
+import { AdminStudents } from "./pages/AdminStudents";
 import { AdminTemplate } from "./pages/AdminTemplate";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -30,7 +32,7 @@ function AdminLayout() {
   );
 }
 
-/** Stand-in until the real page is built (planned tasks 9 and 10). */
+/** Stand-in until the real page is built (planned task 10). */
 function ComingSoon({ title }: { title: string }) {
   return (
     <div>
@@ -45,8 +47,8 @@ export function App() {
     <Routes>
       <Route element={<AdminLayout />}>
         <Route path="/admin/template" element={<AdminTemplate />} />
-        <Route path="/admin/students" element={<ComingSoon title="Students" />} />
-        <Route path="/admin/students/:id" element={<ComingSoon title="Student" />} />
+        <Route path="/admin/students" element={<AdminStudents />} />
+        <Route path="/admin/students/:id" element={<AdminStudentDetail />} />
       </Route>
       <Route path="/s/:token" element={<ComingSoon title="Your onboarding" />} />
       <Route path="*" element={<Navigate to="/admin/template" replace />} />

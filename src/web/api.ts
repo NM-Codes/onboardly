@@ -1,4 +1,4 @@
-import type { TemplateDto } from "@shared/types";
+import type { ChecklistItem, OnboardingInfo, PlacementDto, PlacementInput, TemplateDto } from "@shared/types";
 
 export class ApiError extends Error {
   constructor(
@@ -36,3 +36,26 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 export const getTemplate = () => request<TemplateDto>("/api/admin/template");
 export const putTemplate = (t: TemplateDto) =>
   request<TemplateDto>("/api/admin/template", { method: "PUT", body: JSON.stringify(t) });
+
+/** Fields a handler can change on an existing placement. */
+export type PlacementPatch = Partial<PlacementInput & Pick<OnboardingInfo, "schedule" | "locationType" | "address">>;
+
+const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
+const base = (id: number) => `/api/admin/placements/${id}`;
+
+export const listPlacements = () => request<PlacementDto[]>("/api/admin/placements");
+export const getPlacement = (id: number) => request<PlacementDto>(base(id));
+/** The returned link contains the secret token and is only available in this response. */
+export const createPlacement = (input: PlacementInput) =>
+  request<{ placement: PlacementDto; link: string }>("/api/admin/placements", json(input));
+export const updatePlacement = (id: number, patch: PlacementPatch) =>
+  request<PlacementDto>(base(id), { method: "PATCH", body: JSON.stringify(patch) });
+export const deletePlacement = (id: number) => request<void>(base(id), { method: "DELETE" });
+export const regenerateLink = (id: number) => request<{ link: string }>(`${base(id)}/regenerate-link`, { method: "POST" });
+export const revokeLink = (id: number) => request<void>(`${base(id)}/revoke-link`, { method: "POST" });
+export const addChecklistItem = (id: number, item: { label: string; description: string }) =>
+  request<ChecklistItem>(`${base(id)}/checklist`, json(item));
+export const updateChecklistItem = (id: number, itemId: number, patch: { label?: string; description?: string; done?: boolean }) =>
+  request<ChecklistItem>(`${base(id)}/checklist/${itemId}`, { method: "PATCH", body: JSON.stringify(patch) });
+export const deleteChecklistItem = (id: number, itemId: number) =>
+  request<void>(`${base(id)}/checklist/${itemId}`, { method: "DELETE" });
