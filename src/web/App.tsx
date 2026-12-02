@@ -1,4 +1,5 @@
-import { Navigate, NavLink, Outlet, Route, Routes } from "react-router";
+import { Link, Navigate, NavLink, Outlet, Route, Routes } from "react-router";
+import { Brand } from "./components/Brand";
 import { AdminStudentDetail } from "./pages/AdminStudentDetail";
 import { AdminStudents } from "./pages/AdminStudents";
 import { AdminTemplate } from "./pages/AdminTemplate";
@@ -15,7 +16,12 @@ function AdminLayout() {
     <div className="min-h-screen">
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <span className="text-lg font-semibold">Onboardly</span>
+          <Link to="/admin/students" aria-label="Onboardly home" className="flex items-center gap-3">
+            <Brand />
+            <span className="hidden border-l border-border pl-3 text-sm font-medium text-muted-foreground sm:inline">
+              Onboardly
+            </span>
+          </Link>
           <nav aria-label="Main" className="flex gap-1">
             <NavLink to="/admin/students" className={navClass}>
               Students

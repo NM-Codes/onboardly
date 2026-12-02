@@ -10,7 +10,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<typeof import("../api")>()),
 import { getStudentView } from "../api";
 
 const view = (over: Partial<StudentViewDto> = {}): StudentViewDto => ({
-  companyName: "Chas Academy", companyInfo: "A school.\nSecond line", companyWebsite: "https://chasacademy.se",
+  companyName: "Chas Academy", companyInfo: "A company.\nSecond line", companyWebsite: "https://chasacademy.se",
   resources: [
     { kind: "link", title: "Handbook", description: "Read first", url: "https://chasacademy.se/handbook" },
     { kind: "document", title: "NDA", description: "", url: "https://chasacademy.se/nda.pdf" },
@@ -23,7 +23,7 @@ const view = (over: Partial<StudentViewDto> = {}): StudentViewDto => ({
     { question: "Dress code?", answer: "Casual" },
     { question: "Lunch?", answer: "At noon" },
   ],
-  studentName: "Stina Student", startDate: "2026-01-12", endDate: "2026-03-20",
+  studentName: "Maja Lindqvist", startDate: "2026-01-12", endDate: "2026-03-20",
   project: "Build a thing", learningGoals: "Learn React", studentInfo: "Likes cats",
   checklist: [
     { id: 1, label: "Sign NDA", description: "", position: 0, doneAt: "2026-01-05T10:00:00.000Z" },
@@ -60,10 +60,17 @@ describe("StudentView content", () => {
     expect(getStudentView).toHaveBeenCalledWith("tok123");
   });
 
+  it("shows the company logo in a page header", async () => {
+    vi.mocked(getStudentView).mockResolvedValue(view());
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    expect(within(screen.getByRole("banner")).getByRole("img", { name: "Chas Academy" })).toBeTruthy();
+  });
+
   it("shows every section with semantic headings", async () => {
     vi.mocked(getStudentView).mockResolvedValue(view());
     renderPage();
-    expect((await screen.findByRole("heading", { level: 1 })).textContent).toContain("Stina Student");
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toContain("Maja Lindqvist");
     for (const name of [
       /about the company/i, /contact/i, /^place$/i, /^schedule$/i, /your placement/i,
       /phase 1/i, /phase 2/i, /phase 3/i, /phase 4/i, /your checklist/i, /frequently asked/i, /glossary/i,
@@ -127,7 +134,8 @@ describe("StudentView safety", () => {
     const { container } = renderPage();
     await screen.findByRole("heading", { level: 1 });
     expect(container.querySelector("script")).toBeNull();
-    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector('img[src="x"]')).toBeNull(); // the injected image; the company logo is fine
+    expect(container.querySelector("[onerror]")).toBeNull();
     expect(screen.getAllByText(evil, { exact: false }).length).toBeGreaterThan(0);
     expect((window as unknown as { __pwned?: boolean }).__pwned).toBeUndefined();
     const day = screen.getByText(/line1/);

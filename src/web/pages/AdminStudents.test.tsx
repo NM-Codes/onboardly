@@ -16,7 +16,7 @@ import { createPlacement, listPlacements } from "../api";
 const LINK = "https://onboardly.example.com/s/AbCdEfGhIjKlMnOpQrStUv";
 
 const placement = (over: Partial<PlacementDto> = {}): PlacementDto => ({
-  id: 1, studentName: "Stina Student", studentEmail: "stina@example.com",
+  id: 1, studentName: "Maja Lindqvist", studentEmail: "maja@example.com",
   startDate: "2026-01-12", endDate: "2026-03-20", project: "Build a thing", learningGoals: "", studentInfo: "",
   companyName: "Chas Academy", companyInfo: "", companyWebsite: "https://chasacademy.se", resources: [],
   contactName: "", contactEmail: "", contactPhone: "", locationType: "onsite", address: "", schedule: "",
@@ -41,7 +41,7 @@ describe("AdminStudents list", () => {
     expect(screen.getByRole("status").textContent).toMatch(/loading/i);
 
     resolve([placement()]);
-    const link = await screen.findByRole("link", { name: /Stina Student/ });
+    const link = await screen.findByRole("link", { name: /Maja Lindqvist/ });
     expect(link.getAttribute("href")).toBe("/admin/students/1");
     const row = link.closest("li")!;
     expect(within(row).getByText(/1 of 2 done/i)).toBeTruthy();
@@ -70,7 +70,7 @@ describe("AdminStudents list", () => {
 describe("AdminStudents create", () => {
   async function fill(user: ReturnType<typeof userEvent.setup>, over: { start?: string; end?: string; name?: string } = {}) {
     await screen.findByText(/no students yet/i);
-    await user.type(screen.getByLabelText("Student name"), over.name ?? "Stina Student");
+    await user.type(screen.getByLabelText("Student name"), over.name ?? "Maja Lindqvist");
     await user.type(screen.getByLabelText("Start date"), over.start ?? "2026-01-12");
     await user.type(screen.getByLabelText("End date"), over.end ?? "2026-03-20");
   }
@@ -88,7 +88,7 @@ describe("AdminStudents create", () => {
 
     await waitFor(() => expect(createPlacement).toHaveBeenCalledTimes(1));
     expect(vi.mocked(createPlacement).mock.calls[0]![0]).toMatchObject({
-      studentName: "Stina Student", startDate: "2026-01-12", endDate: "2026-03-20", project: "Build a thing",
+      studentName: "Maja Lindqvist", startDate: "2026-01-12", endDate: "2026-03-20", project: "Build a thing",
     });
 
     expect(await screen.findByText(LINK)).toBeTruthy();
@@ -97,7 +97,7 @@ describe("AdminStudents create", () => {
     expect(writeText).toHaveBeenCalledWith(LINK);
     expect(await screen.findByText(/copied/i)).toBeTruthy();
     // the new student appears in the list and the form is cleared
-    expect(screen.getByRole("link", { name: /Stina Student/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Maja Lindqvist/ })).toBeTruthy();
     expect((screen.getByLabelText("Student name") as HTMLInputElement).value).toBe("");
   });
 
@@ -119,6 +119,6 @@ describe("AdminStudents create", () => {
     await fill(user);
     await user.click(screen.getByRole("button", { name: /create student/i }));
     expect((await screen.findByRole("alert")).textContent).toContain("studentName is required");
-    expect((screen.getByLabelText("Student name") as HTMLInputElement).value).toBe("Stina Student");
+    expect((screen.getByLabelText("Student name") as HTMLInputElement).value).toBe("Maja Lindqvist");
   });
 });

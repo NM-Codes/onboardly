@@ -18,7 +18,7 @@ const admin = (method: string, path: string, body?: unknown) =>
 const student = (token: string) => app.request(`https://onboardly.example.com/api/student/${token}`, {}, prodEnv);
 
 const input = (over: Partial<PlacementInput> = {}): PlacementInput => ({
-  studentName: "Stina", studentEmail: "secret-stina@example.com",
+  studentName: "Maja", studentEmail: "secret-maja@example.com",
   startDate: "2026-01-12", endDate: "2099-03-20",
   project: "Proj", learningGoals: "Goals", studentInfo: "Info",
   ...over,
@@ -49,11 +49,11 @@ describe("GET /api/student/:token", () => {
     const res = await student(token);
     expect(res.status).toBe(200);
     const body = (await res.json()) as StudentViewDto;
-    expect(body.studentName).toBe("Stina");
+    expect(body.studentName).toBe("Maja");
     expect(body.companyName).toBe("Acme");
     expect(body.checklist[0]!.doneAt).not.toBeNull();
     const raw = JSON.stringify(body);
-    for (const leaked of ["studentEmail", "secret-stina", "linkRevokedAt", "doneBy", "handler@example.com", "token_hash"]) {
+    for (const leaked of ["studentEmail", "secret-maja", "linkRevokedAt", "doneBy", "handler@example.com", "token_hash"]) {
       expect(raw).not.toContain(leaked);
     }
     expect(body).not.toHaveProperty("id");
@@ -90,7 +90,7 @@ describe("GET /api/student/:token", () => {
     for (const p of [`/api/student/${placement.id}`, "/api/student/placements", "/api/student/admin/placements", "/api/student/template"]) {
       const res = await app.request(`https://onboardly.example.com${p}`, {}, prodEnv);
       expect(res.status).toBe(404);
-      expect(await res.text()).not.toContain("Stina");
+      expect(await res.text()).not.toContain("Maja");
     }
   });
 });

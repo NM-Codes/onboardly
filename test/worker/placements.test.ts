@@ -16,8 +16,8 @@ const call = (method: string, path: string, body?: unknown, e: object = devEnv) 
 const json = async <T>(res: Response) => (await res.json()) as T;
 
 const input = (over: Partial<PlacementInput> = {}): PlacementInput => ({
-  studentName: "Stina Student",
-  studentEmail: "stina@example.com",
+  studentName: "Maja Lindqvist",
+  studentEmail: "maja@example.com",
   startDate: "2026-01-12",
   endDate: "2026-03-20",
   project: "Build a thing",
@@ -54,7 +54,7 @@ describe("create", () => {
     expect(placement.companyName).toBe("Acme AB");
     expect(placement.locationType).toBe("remote");
     expect(placement.faq).toEqual([{ question: "Q?", answer: "A" }]);
-    expect(placement.studentName).toBe("Stina Student");
+    expect(placement.studentName).toBe("Maja Lindqvist");
     expect(placement.checklist.map((c) => [c.label, c.position, c.doneAt, c.doneBy])).toEqual([
       ["One", 0, null, null],
       ["Two", 1, null, null],
@@ -108,7 +108,7 @@ describe("list/get/update/delete", () => {
     const got = await json<PlacementDto>(res);
     expect(got.project).toBe("New project");
     expect(got.endDate).toBe("2026-04-01");
-    expect(got.studentName).toBe("Stina Student");
+    expect(got.studentName).toBe("Maja Lindqvist");
     expect((await call("PATCH", `/placements/${placement.id}`, { endDate: "2025-01-01" })).status).toBe(400);
     expect((await call("PATCH", `/placements/${placement.id}`, { companyWebsite: "javascript:alert(1)" })).status).toBe(400);
     expect((await call("PATCH", "/placements/99999", { project: "x" })).status).toBe(404);

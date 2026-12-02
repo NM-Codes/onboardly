@@ -29,6 +29,18 @@ npm run dev                      # http://localhost:5173
 - The student link is created under **Students**. It is shown only once, when the student is created or after
   **New link**. Only a hash of it is stored. Open the link in another browser window to see the student's view.
 
+## Branding (company logo)
+
+Onboardly serves a single company: the one that receives the interns and adds students to do their internship
+with them. In the development data that company is Chas Academy. Its logo is shown in the coordinator navbar and
+at the top of the student page.
+
+- The logo is `public/logo.svg`, currently a **placeholder**. Replace the file with the company's real logo
+  (SVG or PNG), or point `logoSrc` at another file in `public/`.
+- The company name (used as the logo's alt text, and as a text fallback if the image cannot load) is set in
+  `src/web/brand.ts`.
+- The company's information that students read (about, contact, phases, FAQ) is edited on the **Template** page.
+
 ## Commands
 
 | Command | What it does |

@@ -29,6 +29,7 @@ const horizontalOverflow = (page: Page) =>
 test.describe.serial("handler creates a student, student opens the link", () => {
   test("handler fills in the template for Chas Academy", async ({ page }) => {
     await page.goto("/admin/template");
+    await expect(page.getByRole("banner").getByRole("img", { name: "Chas Academy" })).toBeVisible();
     await page.getByLabel("Company name").fill("Chas Academy");
     await page.getByLabel("About the company").fill("Example company for development.");
     await page.getByLabel("Company website").fill("https://chasacademy.se");
@@ -56,14 +57,14 @@ test.describe.serial("handler creates a student, student opens the link", () => 
     await page.goto("/admin/students");
     await expect(page.getByText(/no students yet/i)).toBeVisible();
 
-    await page.getByLabel("Student name").fill("Stina Student");
-    await page.getByLabel("Student email").fill("stina@example.com");
+    await page.getByLabel("Student name").fill("Maja Lindqvist");
+    await page.getByLabel("Student email").fill("maja@example.com");
     await page.getByLabel("Start date").fill("2026-12-01");
     await page.getByLabel("End date").fill("2099-03-20");
     await page.getByLabel("Internship project").fill("Build a small web app.");
     await page.getByRole("button", { name: "Create student" }).click();
 
-    const panel = page.getByRole("region", { name: /link for stina/i });
+    const panel = page.getByRole("region", { name: /link for maja/i });
     await expect(panel.getByText(/will not be shown again/i)).toBeVisible();
     studentLink = (await panel.locator("p.font-mono").innerText()).trim();
     expect(studentLink).toMatch(/\/s\/[A-Za-z0-9_-]{22}$/);
@@ -72,7 +73,7 @@ test.describe.serial("handler creates a student, student opens the link", () => 
     await expect(panel.getByText("Copied to clipboard.")).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(studentLink);
 
-    await page.getByRole("link", { name: "Stina Student" }).click();
+    await page.getByRole("link", { name: "Maja Lindqvist" }).click();
     studentId = new URL(page.url()).pathname.split("/").pop()!;
     expect(studentId).toMatch(/^\d+$/);
   });
@@ -84,7 +85,8 @@ test.describe.serial("handler creates a student, student opens the link", () => 
       expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
       expect(response?.headers()["x-robots-tag"]).toContain("noindex");
 
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome, Stina Student");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome, Maja Lindqvist");
+      await expect(page.getByRole("banner").getByRole("img", { name: "Chas Academy" })).toBeVisible();
       for (const name of ["Your placement", "About the company", "Contact", "Your checklist", "Frequently asked questions"]) {
         await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
       }
@@ -94,7 +96,7 @@ test.describe.serial("handler creates a student, student opens the link", () => 
       await expect(page.getByText("Pending")).toHaveCount(2);
       // no handler UI and no handler data
       await expect(page.getByRole("navigation")).toHaveCount(0);
-      await expect(page.locator("body")).not.toContainText("stina@example.com");
+      await expect(page.locator("body")).not.toContainText("maja@example.com");
       await expect(page.locator("body")).not.toContainText(HANDLER_EMAIL);
     });
   });
@@ -173,7 +175,7 @@ test.describe.serial("handler creates a student, student opens the link", () => 
       await expect(student.getByText(NEUTRAL)).toBeVisible();
       await expect(student.getByRole("heading", { name: /phase|checklist/i })).toHaveCount(0);
       await student.goto(studentLink);
-      await expect(student.getByRole("heading", { level: 1 })).toHaveText("Welcome, Stina Student");
+      await expect(student.getByRole("heading", { level: 1 })).toHaveText("Welcome, Maja Lindqvist");
     });
   });
 

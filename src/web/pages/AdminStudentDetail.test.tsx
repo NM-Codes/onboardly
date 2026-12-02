@@ -17,7 +17,7 @@ import * as api from "../api";
 const LINK = "https://onboardly.example.com/s/NewTokenNewTokenNewTok";
 
 const placement = (over: Partial<PlacementDto> = {}): PlacementDto => ({
-  id: 7, studentName: "Stina Student", studentEmail: "stina@example.com",
+  id: 7, studentName: "Maja Lindqvist", studentEmail: "maja@example.com",
   startDate: "2026-01-12", endDate: "2026-03-20", project: "Build a thing", learningGoals: "Learn", studentInfo: "",
   companyName: "Chas Academy", companyInfo: "", companyWebsite: "https://chasacademy.se", resources: [],
   contactName: "", contactEmail: "", contactPhone: "", locationType: "hybrid", address: "Main St 1", schedule: "9-17",
@@ -48,7 +48,7 @@ describe("AdminStudentDetail", () => {
     vi.mocked(api.getPlacement).mockResolvedValue(placement());
     renderPage();
     expect(screen.getByRole("status").textContent).toMatch(/loading/i);
-    expect(await screen.findByLabelText("Student name")).toHaveProperty("value", "Stina Student");
+    expect(await screen.findByLabelText("Student name")).toHaveProperty("value", "Maja Lindqvist");
     expect(screen.getByLabelText("Address")).toHaveProperty("value", "Main St 1");
     expect(api.getPlacement).toHaveBeenCalledWith(7);
 
@@ -128,12 +128,12 @@ describe("AdminStudentDetail", () => {
     renderPage();
     const name = await screen.findByLabelText("Student name");
     await user.clear(name);
-    await user.type(name, "Stina S");
+    await user.type(name, "Maja L");
     await user.click(screen.getByRole("button", { name: /save changes/i }));
     await waitFor(() => expect(api.updatePlacement).toHaveBeenCalledTimes(1));
     const [id, patch] = vi.mocked(api.updatePlacement).mock.calls[0]!;
     expect(id).toBe(7);
-    expect(patch).toMatchObject({ studentName: "Stina S", startDate: "2026-01-12", endDate: "2026-03-20", schedule: "9-17" });
+    expect(patch).toMatchObject({ studentName: "Maja L", startDate: "2026-01-12", endDate: "2026-03-20", schedule: "9-17" });
     expect(await screen.findByText(/changes saved/i)).toBeTruthy();
   });
 

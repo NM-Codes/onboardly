@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PLACEHOLDER. Replace this file with the company's real logo (SVG or PNG; keep the file name or change
+     logoSrc in src/web/brand.ts). It is shown in the navbar and at the top of the student page. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 40" width="176" height="40" role="img" aria-label="Chas Academy">
+  <rect width="40" height="40" rx="10" fill="#162a2c"/>
+  <text x="20" y="26" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" fill="#fefcf6">CA</text>
+  <text x="52" y="26" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" fill="#162a2c">Chas Academy</text>
+</svg>

@@ -4,6 +4,7 @@ import { useParams } from "react-router";
 import { Button } from "@/components/motion/button/base";
 import { BouncyAccordion } from "@/components/motion/bouncy-accordion";
 import { ApiError, getStudentView } from "../api";
+import { Brand } from "../components/Brand";
 import { StatusBadge } from "../components/StatusBadge";
 import { formatDate } from "../lib/format";
 import { safeHttpUrl, safeMailto, safeTel } from "../lib/url";
@@ -70,7 +71,11 @@ export function StudentView() {
   }, [token, attempt]);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-5 px-4 py-8 sm:py-12">
+    <div className="mx-auto max-w-3xl px-4">
+      <header className="pt-6 sm:pt-8">
+        <Brand className="h-9" />
+      </header>
+      <main className="flex min-h-screen flex-col gap-5 py-6 sm:py-8">
       {state.status === "loading" ? (
         <p role="status" className="text-muted-foreground">
           Loading your onboarding…
@@ -92,7 +97,8 @@ export function StudentView() {
       ) : (
         <Content d={state.data} />
       )}
-    </main>
+      </main>
+    </div>
   );
 }
 
@@ -117,13 +123,13 @@ function Content({ d }: { d: StudentViewDto }) {
 
   return (
     <>
-      <header className="py-2">
+      <div className="py-2">
         <h1 className="text-3xl font-semibold">Welcome, {d.studentName}</h1>
         <p className="mt-2 text-muted-foreground">
           {d.companyName ? `${d.companyName} · ` : ""}
           {formatDate(d.startDate)} – {formatDate(d.endDate)}
         </p>
-      </header>
+      </div>
 
       {hasPlacement ? (
         <Section title="Your placement">
