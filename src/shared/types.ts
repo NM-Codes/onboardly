@@ -53,6 +53,6 @@ export interface PlacementDto extends OnboardingInfo, PlacementInput {
   linkRevokedAt: string | null;
   checklist: ChecklistItem[];
 }
-export type StudentViewDto = Omit<PlacementDto, "id" | "studentEmail" | "linkRevokedAt"> & {
+export type StudentViewDto = Omit<PlacementDto, "id" | "studentEmail" | "linkRevokedAt" | "checklist"> & {
   checklist: Omit<ChecklistItem, "doneBy">[];
 };
