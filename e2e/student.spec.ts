@@ -59,6 +59,9 @@ test.describe.serial("handler creates a student, student opens the link", () => 
 
     await page.getByLabel("Student name").fill("Maja Lindqvist");
     await page.getByLabel("Student email").fill("maja@example.com");
+    // prefilled defaults, which the handler can change
+    await expect(page.getByLabel("School")).toHaveValue("Chas Academy");
+    await expect(page.getByLabel("Programme")).toHaveValue("Fullstack JavaScript");
     await page.getByLabel("Start date").fill("2026-12-01");
     await page.getByLabel("End date").fill("2099-03-20");
     await page.getByLabel("Internship project").fill("Build a small web app.");
@@ -87,10 +90,14 @@ test.describe.serial("handler creates a student, student opens the link", () => 
 
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome, Maja Lindqvist");
       await expect(page.getByRole("banner").getByRole("img", { name: "Chas Academy" })).toBeVisible();
-      for (const name of ["Your placement", "About Chas Academy", "Contact", "Your preparation", "Your checklist", "FAQ"]) {
+      for (const name of ["Your placement", "About Chas Academy", "Your preparation", "Your checklist", "FAQ"]) {
         await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
       }
       await expect(page.getByText("Build a small web app.")).toBeVisible();
+      const tiles = page.getByRole("list", { name: "At a glance" });
+      await expect(tiles.getByText("Fullstack JavaScript")).toBeVisible();
+      await expect(tiles.getByText("Chas Academy")).toBeVisible();
+      await expect(tiles.getByText("Sample Supervisor")).toBeVisible();
       await expect(page.getByRole("link", { name: "chasacademy.se" })).toHaveAttribute("rel", /noopener/);
       await expect(page.getByText("Sign the NDA")).toBeVisible();
       await expect(page.getByText("Pending", { exact: true })).toHaveCount(2);
@@ -110,7 +117,7 @@ test.describe.serial("handler creates a student, student opens the link", () => 
     await asStudent(browser, async (student) => {
       await student.goto(studentLink);
       await expect(student.locator('[data-status="done"]')).toHaveCount(1);
-      await expect(student.getByText("1 of 2 done")).toBeVisible();
+      await expect(student.getByText("1 done", { exact: true })).toBeVisible();
       // the student never sees who ticked it
       await expect(student.locator("body")).not.toContainText(HANDLER_EMAIL);
       await student.reload();
@@ -125,6 +132,24 @@ test.describe.serial("handler creates a student, student opens the link", () => 
     const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
     expect(serious.map((v) => `${v.id}: ${v.help} (${v.nodes.length} nodes)`), label).toEqual([]);
   }
+
+  test("keyboard: skip link is first and jumps to main; pages have their own titles", async ({ browser, page }) => {
+    await asStudent(browser, async (student) => {
+      await student.goto(studentLink);
+      await expect(student.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(student).toHaveTitle("Your onboarding – Chas Academy");
+      await student.keyboard.press("Tab");
+      const skip = student.getByRole("link", { name: "Skip to main content" });
+      await expect(skip).toBeFocused();
+      await expect(skip).toBeVisible();
+      await student.keyboard.press("Enter");
+      await expect(student.locator("main#main")).toBeFocused();
+    });
+    await page.goto("/admin/students");
+    await expect(page).toHaveTitle("Students – Onboardly");
+    await page.goto("/admin/template");
+    await expect(page).toHaveTitle("Template – Onboardly");
+  });
 
   test("student view has no serious accessibility violations (axe)", async ({ browser }) => {
     await asStudent(browser, async (page) => {

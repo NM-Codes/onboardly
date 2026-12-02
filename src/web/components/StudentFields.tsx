@@ -15,6 +15,8 @@ export function StudentFields({
       <div className="grid gap-4 md:grid-cols-2">
         <Input label="Student name" value={value.studentName} onChange={(v) => onChange({ studentName: v })} />
         <Input label="Student email" type="email" value={value.studentEmail} onChange={(v) => onChange({ studentEmail: v })} />
+        <Input label="School" value={value.school} onChange={(v) => onChange({ school: v })} />
+        <Input label="Programme" value={value.programme} onChange={(v) => onChange({ programme: v })} />
         <Input label="Start date" type="date" value={value.startDate} onChange={(v) => onChange({ startDate: v })} />
         <Input label="End date" type="date" value={value.endDate} onChange={(v) => onChange({ endDate: v })} />
       </div>

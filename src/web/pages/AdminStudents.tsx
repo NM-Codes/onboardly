@@ -1,5 +1,5 @@
 import type { PlacementDto, PlacementInput } from "@shared/types";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/motion/button/base";
 import { CopyLink } from "../components/CopyLink";
@@ -7,19 +7,28 @@ import { Section } from "../components/form";
 import { StatusBadge } from "../components/StatusBadge";
 import { StudentFields } from "../components/StudentFields";
 import { ApiError, createPlacement, listPlacements } from "../api";
+import { defaultEducation } from "../brand";
+import { useDocumentTitle } from "../lib/useDocumentTitle";
 import { formatDate, validateStudent } from "../lib/format";
 
 const EMPTY: PlacementInput = {
   studentName: "", studentEmail: "", startDate: "", endDate: "", project: "", learningGoals: "", studentInfo: "",
+  ...defaultEducation,
 };
 const errorMessage = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
 
+/** Open checklist items; the students who need the most attention are listed first. */
+const openCount = (p: PlacementDto) => p.checklist.filter((c) => c.doneAt === null).length;
+
 export function AdminStudents() {
+  useDocumentTitle("Students – Onboardly");
+  const createdRef = useRef<HTMLElement>(null);
   const [placements, setPlacements] = useState<PlacementDto[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [form, setForm] = useState<PlacementInput>(EMPTY);
   const [formError, setFormError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [focusCreated, setFocusCreated] = useState(false);
   const [created, setCreated] = useState<{ name: string; link: string } | null>(null);
 
   const load = () => {
@@ -28,6 +37,15 @@ export function AdminStudents() {
     listPlacements().then(setPlacements, (e) => setLoadError(errorMessage(e)));
   };
   useEffect(load, []);
+
+  // The one-time link appears at the top of the page, far from the form: move focus (and the view) to it.
+  useEffect(() => {
+    if (focusCreated && created) {
+      createdRef.current?.focus();
+      createdRef.current?.scrollIntoView?.({ block: "center" });
+      setFocusCreated(false);
+    }
+  }, [focusCreated, created]);
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -39,6 +57,7 @@ export function AdminStudents() {
     try {
       const { placement, link } = await createPlacement(form);
       setCreated({ name: placement.studentName, link });
+      setFocusCreated(true);
       setPlacements((list) => [placement, ...(list ?? [])]);
       setForm(EMPTY);
     } catch (err) {
@@ -53,7 +72,7 @@ export function AdminStudents() {
       <h1 className="text-2xl font-semibold">Students</h1>
 
       {created ? (
-        <section aria-labelledby="created-title" className="rounded-2xl border border-brand bg-muted p-5 sm:p-6">
+        <section ref={createdRef} tabIndex={-1} aria-labelledby="created-title" className="rounded-2xl border border-brand bg-muted p-5 outline-none sm:p-6">
           <h2 id="created-title" className="text-lg font-semibold">
             Link for {created.name}
           </h2>
@@ -89,14 +108,18 @@ export function AdminStudents() {
           <p className="text-muted-foreground">No students yet. Add the first one with the form.</p>
         ) : (
           <ul className="flex flex-col gap-3">
-            {placements.map((p) => {
+            {[...placements].sort((x, y) => openCount(y) - openCount(x)).map((p) => {
               const done = p.checklist.filter((c) => c.doneAt !== null).length;
               return (
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/60 p-4">
                   <div className="min-w-0">
-                    <Link to={`/admin/students/${p.id}`} className="font-medium underline-offset-4 hover:underline focus-visible:underline">
+                    <Link to={`/admin/students/${p.id}`} className="inline-block py-0.5 font-medium underline-offset-4 hover:underline focus-visible:underline">
                       {p.studentName}
                     </Link>
+                    {p.programme || p.school ? (
+                      <p className="text-sm">{[p.programme, p.school].filter(Boolean).join(" · ")}</p>
+                    ) : null}
+                    {p.studentEmail ? <p className="break-all text-sm text-muted-foreground">{p.studentEmail}</p> : null}
                     <p className="text-sm text-muted-foreground">
                       {formatDate(p.startDate)} – {formatDate(p.endDate)}
                     </p>
@@ -105,7 +128,7 @@ export function AdminStudents() {
                     <span>
                       {done} of {p.checklist.length} done
                     </span>
-                    {p.linkRevokedAt ? <StatusBadge status="disabled" /> : null}
+                    {p.linkRevokedAt ? <StatusBadge status="disabled" /> : <span className="text-muted-foreground">Link active</span>}
                   </div>
                 </li>
               );

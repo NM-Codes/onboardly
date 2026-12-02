@@ -7,5 +7,8 @@ export const brand = {
   logoSrc: "/chas-logo.svg",
 } as const;
 
+/** Prefilled when adding a student (the handler can change both). */
+export const defaultEducation = { school: "Chas Academy", programme: "Fullstack JavaScript" } as const;
+
 /** Credit line in the footer of every page. */
 export const poweredBy = { name: "ENEM", href: "https://github.com/NM-Codes" } as const;

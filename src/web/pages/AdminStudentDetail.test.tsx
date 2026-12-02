@@ -19,6 +19,7 @@ const LINK = "https://onboardly.example.com/s/NewTokenNewTokenNewTok";
 const placement = (over: Partial<PlacementDto> = {}): PlacementDto => ({
   id: 7, studentName: "Maja Lindqvist", studentEmail: "maja@example.com",
   startDate: "2026-01-12", endDate: "2026-03-20", project: "Build a thing", learningGoals: "Learn", studentInfo: "",
+  school: "Chas Academy", programme: "Fullstack JavaScript",
   companyName: "Chas Academy", companyInfo: "", companyWebsite: "https://chasacademy.se", resources: [],
   contactName: "", contactEmail: "", contactPhone: "", locationType: "hybrid", address: "Main St 1", schedule: "9-17",
   supervisorInfo: "", preboardingInfo: "", firstDayInfo: "", firstWeekInfo: "", ongoingInfo: "", glossary: "", faq: [],

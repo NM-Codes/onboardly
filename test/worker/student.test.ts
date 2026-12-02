@@ -21,6 +21,7 @@ const input = (over: Partial<PlacementInput> = {}): PlacementInput => ({
   studentName: "Maja", studentEmail: "secret-maja@example.com",
   startDate: "2026-01-12", endDate: "2099-03-20",
   project: "Proj", learningGoals: "Goals", studentInfo: "Info",
+  school: "Chas Academy", programme: "Fullstack JavaScript",
   ...over,
 });
 
@@ -50,6 +51,8 @@ describe("GET /api/student/:token", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as StudentViewDto;
     expect(body.studentName).toBe("Maja");
+    expect(body.school).toBe("Chas Academy");
+    expect(body.programme).toBe("Fullstack JavaScript");
     expect(body.companyName).toBe("Acme");
     expect(body.checklist[0]!.doneAt).not.toBeNull();
     const raw = JSON.stringify(body);

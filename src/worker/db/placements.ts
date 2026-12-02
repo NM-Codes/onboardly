@@ -2,14 +2,14 @@ import type { ChecklistItem, OnboardingInfo, PlacementDto, PlacementInput } from
 import { generateToken, hashToken } from "../token";
 import { getTemplate, INFO_COLUMNS, infoToValues, rowToInfo } from "./template";
 
-const INPUT_COLUMNS = ["student_name", "student_email", "start_date", "end_date", "project", "learning_goals", "student_info"] as const;
+const INPUT_COLUMNS = ["student_name", "student_email", "start_date", "end_date", "project", "learning_goals", "student_info", "school", "programme"] as const;
 const ALL_COLUMNS = [...INFO_COLUMNS, ...INPUT_COLUMNS];
 const SELECT = `SELECT id, link_revoked_at, ${ALL_COLUMNS.join(", ")} FROM placements`;
 
 type Row = Record<string, unknown>;
 
 const inputToValues = (i: PlacementInput): unknown[] => [
-  i.studentName, i.studentEmail, i.startDate, i.endDate, i.project, i.learningGoals, i.studentInfo,
+  i.studentName, i.studentEmail, i.startDate, i.endDate, i.project, i.learningGoals, i.studentInfo, i.school, i.programme,
 ];
 
 const toItem = (r: Row): ChecklistItem => ({
@@ -31,6 +31,8 @@ function toPlacement(r: Row, checklist: ChecklistItem[]): PlacementDto {
     project: r.project as string,
     learningGoals: r.learning_goals as string,
     studentInfo: r.student_info as string,
+    school: r.school as string,
+    programme: r.programme as string,
     id: r.id as number,
     linkRevokedAt: (r.link_revoked_at as string | null) ?? null,
     checklist,

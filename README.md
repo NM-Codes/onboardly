@@ -107,3 +107,10 @@ e2e/               Playwright
 `src/web/components/motion/` and parts of `src/web/lib/` are copied source from [beUI](https://beui.dev),
 installed with `npx shadcn@latest add @beui/<component>`. Two small corrections have been made to it: an
 incorrectly rewritten import in `select.tsx`, and a few `!` assertions to satisfy `noUncheckedIndexedAccess`.
+
+## Accessibility
+
+The app targets WCAG 2.2 AA. Every page has a skip link, its own page title, visible keyboard focus and text (not only
+colour) for every status. External links say that they open in a new tab. The student page has a section menu on small
+screens. The E2E suite runs axe on the student and handler pages and checks for horizontal scroll at 390, 820 and
+1280 px. Automated checks only cover part of WCAG, so please also try the pages with a keyboard and a screen reader.

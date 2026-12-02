@@ -23,6 +23,8 @@ const input = (over: Partial<PlacementInput> = {}): PlacementInput => ({
   project: "Build a thing",
   learningGoals: "Learn things",
   studentInfo: "Likes cats",
+  school: "Chas Academy",
+  programme: "Fullstack JavaScript",
   ...over,
 });
 
@@ -55,6 +57,8 @@ describe("create", () => {
     expect(placement.locationType).toBe("remote");
     expect(placement.faq).toEqual([{ question: "Q?", answer: "A" }]);
     expect(placement.studentName).toBe("Maja Lindqvist");
+    expect(placement.school).toBe("Chas Academy");
+    expect(placement.programme).toBe("Fullstack JavaScript");
     expect(placement.checklist.map((c) => [c.label, c.position, c.doneAt, c.doneBy])).toEqual([
       ["One", 0, null, null],
       ["Two", 1, null, null],
@@ -85,6 +89,9 @@ describe("create", () => {
     expect((await call("POST", "/placements", input({ startDate: "2026-02-30" }))).status).toBe(400);
     expect((await call("POST", "/placements", input({ startDate: "12/01/2026" }))).status).toBe(400);
     expect((await call("POST", "/placements", input({ studentName: " " }))).status).toBe(400);
+    const { school: _s, ...noSchool } = input();
+    expect((await call("POST", "/placements", noSchool)).status).toBe(400);
+    expect((await call("POST", "/placements", input({ programme: "x".repeat(5000) }))).status).toBe(400);
     expect((await call("POST", "/placements", input({ startDate: "2026-01-12", endDate: "2026-01-12" }))).status).toBe(201);
     expect((await env.DB.prepare("SELECT COUNT(*) n FROM placements").first<{ n: number }>())?.n).toBe(1);
   });

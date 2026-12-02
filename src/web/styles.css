@@ -146,3 +146,8 @@
     scroll-behavior: smooth;
   }
 }
+
+/* The sticky section nav must not hide the element that receives focus or an anchor jump (WCAG 2.4.11). */
+html {
+  scroll-padding-top: 5rem;
+}

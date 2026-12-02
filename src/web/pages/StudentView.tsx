@@ -5,9 +5,11 @@ import { Button } from "@/components/motion/button/base";
 import { BouncyAccordion } from "@/components/motion/bouncy-accordion";
 import { ApiError, getStudentView } from "../api";
 import { Logos } from "../components/Logos";
+import { SkipLink } from "../components/SkipLink";
 import { Footer } from "../components/Footer";
 import { StatusBadge } from "../components/StatusBadge";
 import { formatDate } from "../lib/format";
+import { useDocumentTitle } from "../lib/useDocumentTitle";
 import { safeHttpUrl, safeMailto, safeTel } from "../lib/url";
 
 const LOCATION_LABEL = { onsite: "On-site", hybrid: "Hybrid", remote: "Remote" } as const;
@@ -48,7 +50,7 @@ function SectionNav({ items }: { items: { href: string; label: string }[] }) {
           <li key={i.href}>
             <a
               href={`#${i.href}`}
-              className="block whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+              className="flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
             >
               {i.label}
             </a>
@@ -96,12 +98,13 @@ function Labeled({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const linkClass = "font-medium underline underline-offset-4 hover:text-brand focus-visible:text-brand";
+const linkClass = "inline-block py-0.5 font-medium underline underline-offset-4 hover:text-brand focus-visible:text-brand";
 
 function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>
       {children}
+      <span className="sr-only"> (opens in a new tab)</span>
     </a>
   );
 }
@@ -123,22 +126,28 @@ export function StudentView() {
     };
   }, [token, attempt]);
 
+  useDocumentTitle(
+    state.status === "ready"
+      ? `Your onboarding – ${state.data.companyName || "Onboardly"}`
+      : state.status === "invalid"
+        ? "Link not working – Onboardly"
+        : "Onboardly",
+  );
+
   return (
     <div className="min-h-screen">
+      <SkipLink />
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Logos />
           {state.status === "ready" ? (
             <p className="min-w-0 truncate text-sm text-muted-foreground">
               {state.data.studentName}
-              <span className="hidden sm:inline">
-                {" "}· Internship {formatDate(state.data.startDate)} – {formatDate(state.data.endDate)}
-              </span>
             </p>
           ) : null}
         </div>
       </header>
-      <main className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-6 sm:py-8">
+      <main id="main" tabIndex={-1} className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-6 outline-none sm:py-8">
       {state.status === "loading" ? (
         <p role="status" className="text-muted-foreground">
           Loading your onboarding…
@@ -173,7 +182,8 @@ function Content({ d }: { d: StudentViewDto }) {
   const done = d.checklist.filter((c) => c.doneAt !== null).length;
 
   const hasCompany = Boolean(d.companyInfo || d.companyWebsite || d.resources.length);
-  const hasContact = Boolean(d.contactName || d.contactEmail || d.contactPhone);
+  // The name is shown in the supervisor tile; the Contact section is only for how to reach them.
+  const hasContact = Boolean(d.contactEmail || d.contactPhone);
   // "On-site" is the template default, so without an address it says nothing and the section is hidden.
   const hasPlace = Boolean(d.address) || d.locationType !== "onsite";
   const hasAside = hasCompany || hasContact || Boolean(d.schedule);
@@ -207,8 +217,14 @@ function Content({ d }: { d: StudentViewDto }) {
         <p className="mt-3 text-muted-foreground">
           Everything you need for your internship is here. Go through it at your own pace before your first day.
         </p>
-        <ul aria-label="At a glance" className="mt-5 grid gap-3 sm:grid-cols-3">
-          <Tile label="Start">{formatDate(d.startDate)}</Tile>
+        <ul aria-label="At a glance" className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Tile label="Internship period">{formatDate(d.startDate)} – {formatDate(d.endDate)}</Tile>
+          {d.programme || d.school ? (
+            <Tile label="Education">
+              {d.programme || d.school}
+              {d.programme && d.school ? <span className="mt-0.5 block break-words text-sm font-normal text-muted-foreground">{d.school}</span> : null}
+            </Tile>
+          ) : null}
           {d.contactName ? <Tile label="Main supervisor">{d.contactName}</Tile> : null}
           {hasPlace ? (
             <Tile label="Place">
@@ -230,9 +246,10 @@ function Content({ d }: { d: StudentViewDto }) {
             aria-valuemin={0}
             aria-valuemax={d.checklist.length}
             aria-valuenow={done}
+            aria-valuetext={`${done} of ${d.checklist.length} done`}
             className="mt-3 h-2.5 overflow-hidden rounded-full bg-border"
           >
-            <div className="h-full rounded-full bg-success transition-[width] duration-500" style={{ width: `${(done / d.checklist.length) * 100}%` }} />
+            <div className="h-full rounded-full bg-success transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${(done / d.checklist.length) * 100}%` }} />
           </div>
           <div className="mt-3 flex flex-wrap gap-2 text-xs font-medium">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-success/15 px-2.5 py-1">
@@ -262,6 +279,7 @@ function Content({ d }: { d: StudentViewDto }) {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Visit {new URL(website).host} <span aria-hidden>↗</span>
+                <span className="sr-only"> (opens in a new tab)</span>
               </a>
             </p>
           ) : d.companyWebsite ? (
@@ -290,7 +308,6 @@ function Content({ d }: { d: StudentViewDto }) {
 
       {hasContact ? (
         <Section anchor="contact" title="Contact">
-          {d.contactName ? <p className="font-medium">{d.contactName}</p> : null}
           {d.contactEmail ? (
             <p>{email ? <a href={email} className={linkClass}>{d.contactEmail}</a> : d.contactEmail}</p>
           ) : null}
@@ -333,9 +350,6 @@ function Content({ d }: { d: StudentViewDto }) {
 
       {d.checklist.length > 0 ? (
         <Section anchor="checklist" title="Your checklist">
-          <p className="text-sm text-muted-foreground">
-            {done} of {d.checklist.length} done
-          </p>
           <ul className="flex flex-col gap-3">
             {d.checklist.map((c) => (
               <li key={c.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border bg-muted/60 p-4">

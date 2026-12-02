@@ -1,5 +1,5 @@
 import type { StudentViewDto } from "@shared/types";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,6 +25,7 @@ const view = (over: Partial<StudentViewDto> = {}): StudentViewDto => ({
   ],
   studentName: "Maja Lindqvist", startDate: "2026-01-12", endDate: "2026-03-20",
   project: "Build a thing", learningGoals: "Learn React", studentInfo: "Likes cats",
+  school: "Chas Academy", programme: "Fullstack JavaScript",
   checklist: [
     { id: 1, label: "Sign NDA", description: "", position: 0, doneAt: "2026-01-05T10:00:00.000Z" },
     { id: 2, label: "Get laptop", description: "From IT", position: 1, doneAt: null },
@@ -36,7 +37,7 @@ const EMPTY: Partial<StudentViewDto> = {
   companyName: "", companyInfo: "", companyWebsite: "", resources: [], contactName: "", contactEmail: "",
   contactPhone: "", locationType: "onsite", address: "", schedule: "", supervisorInfo: "", preboardingInfo: "",
   firstDayInfo: "", firstWeekInfo: "", ongoingInfo: "", glossary: "", faq: [], project: "", learningGoals: "",
-  studentInfo: "", checklist: [],
+  studentInfo: "", school: "", programme: "", checklist: [],
 };
 
 const renderPage = () =>
@@ -67,6 +68,42 @@ describe("StudentView content", () => {
     expect(within(screen.getByRole("banner")).getByRole("img", { name: "Chas Academy" })).toBeTruthy();
   });
 
+  it("sets a descriptive page title, also for an invalid link", async () => {
+    vi.mocked(getStudentView).mockResolvedValue(view());
+    const { unmount } = renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    expect(document.title).toBe("Your onboarding – Chas Academy");
+    unmount();
+    vi.mocked(getStudentView).mockRejectedValue(new ApiError(404, "x"));
+    renderPage();
+    await screen.findByText(/this link does not work/i);
+    await waitFor(() => expect(document.title).toBe("Link not working – Onboardly"));
+  });
+
+  it("has a skip link to the main content", async () => {
+    vi.mocked(getStudentView).mockResolvedValue(view());
+    const { container } = renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    const skip = screen.getByRole("link", { name: /skip to main content/i });
+    expect(skip.getAttribute("href")).toBe("#main");
+    expect(container.querySelector("main#main")).not.toBeNull();
+  });
+
+  it("tells screen reader users that external links open a new tab", async () => {
+    vi.mocked(getStudentView).mockResolvedValue(view());
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.getByRole("link", { name: /handbook.*new tab/i })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /visit chasacademy\.se.*new tab/i })).toBeTruthy();
+  });
+
+  it("describes the progress bar in words", async () => {
+    vi.mocked(getStudentView).mockResolvedValue(view());
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.getByRole("progressbar", { name: /preparation/i }).getAttribute("aria-valuetext")).toBe("1 of 2 done");
+  });
+
   it("shows every section with semantic headings", async () => {
     vi.mocked(getStudentView).mockResolvedValue(view());
     renderPage();
@@ -88,12 +125,40 @@ describe("StudentView content", () => {
     expect(screen.getAllByText(/12 Jan 2026/).length).toBeGreaterThan(0);
   });
 
+  it("shows which school and programme the student attends", async () => {
+    vi.mocked(getStudentView).mockResolvedValue(view());
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    const tiles = screen.getByRole("list", { name: /at a glance/i });
+    expect(within(tiles).getByText("Education")).toBeTruthy();
+    expect(within(tiles).getByText("Fullstack JavaScript")).toBeTruthy();
+    expect(within(tiles).getByText("Chas Academy")).toBeTruthy();
+  });
+
+  it("hides the education tile when neither school nor programme is set", async () => {
+    vi.mocked(getStudentView).mockResolvedValue(view({ school: "", programme: "" }));
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText("Education")).toBeNull();
+  });
+
+  it("does not repeat the same facts in several places", async () => {
+    vi.mocked(getStudentView).mockResolvedValue(view());
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    // dates once (period tile), not also in the page header
+    expect(screen.getAllByText(/12 Jan 2026/)).toHaveLength(1);
+    // supervisor name once (tile); the Contact section only adds how to reach them
+    expect(screen.getAllByText("Sam Supervisor")).toHaveLength(1);
+    expect(within(heading(/^contact$/i).closest("section")!).getByText("sam@example.com")).toBeTruthy();
+  });
+
   it("shows the welcome tiles (start, supervisor, place) and a progress summary", async () => {
     vi.mocked(getStudentView).mockResolvedValue(view());
     renderPage();
     await screen.findByRole("heading", { level: 1 });
     const tiles = screen.getByRole("list", { name: /at a glance/i });
-    expect(within(tiles).getByText("Start")).toBeTruthy();
+    expect(within(tiles).getByText("Internship period")).toBeTruthy();
     expect(within(tiles).getByText("Main supervisor")).toBeTruthy();
     expect(within(tiles).getByText("Sam Supervisor")).toBeTruthy();
     expect(within(tiles).getByText(/hybrid/i)).toBeTruthy();
@@ -109,7 +174,8 @@ describe("StudentView content", () => {
     renderPage();
     await screen.findByRole("heading", { level: 1 });
     const section = heading(/your checklist/i).closest("section")!;
-    expect(within(section).getByText(/1 of 2 done/i)).toBeTruthy();
+    // progress is shown once, in the preparation card, not repeated here
+    expect(within(section).queryByText(/of 2 done/i)).toBeNull();
     const items = within(section).getAllByRole("listitem");
     expect(within(items[0]!).getByText("Sign NDA")).toBeTruthy();
     expect(within(items[0]!).getByText("Done")).toBeTruthy();
@@ -128,6 +194,14 @@ describe("StudentView content", () => {
     ]) {
       expect(screen.queryByRole("heading", { name }), String(name)).toBeNull();
     }
+  });
+
+  it("has no Contact section when there is only a name (it is in the supervisor tile)", async () => {
+    vi.mocked(getStudentView).mockResolvedValue(view({ ...EMPTY, contactName: "Sam Supervisor" }));
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.getByText("Sam Supervisor")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /^contact$/i })).toBeNull();
   });
 
   it("shows a phase only when it has content", async () => {
@@ -195,7 +269,7 @@ describe("StudentView safety", () => {
     renderPage();
     await screen.findByRole("heading", { level: 1 });
     for (const link of [
-      screen.getByRole("link", { name: /chasacademy\.se$/i }),
+      screen.getByRole("link", { name: /visit chasacademy\.se/i }),
       screen.getByRole("link", { name: /handbook/i }),
       screen.getByRole("link", { name: /nda/i }),
     ]) {

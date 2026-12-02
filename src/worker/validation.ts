@@ -122,6 +122,7 @@ export function validatePlacementInput(x: unknown): PlacementInput | string {
   for (const [k, max] of [
     ["studentName", MAX_SHORT], ["studentEmail", MAX_SHORT], ["startDate", 10], ["endDate", 10],
     ["project", MAX_TEXT], ["learningGoals", MAX_TEXT], ["studentInfo", MAX_TEXT],
+    ["school", MAX_SHORT], ["programme", MAX_SHORT],
   ] as const) {
     const v = str(x, k, max);
     if (typeof v !== "string") return v.error;

@@ -40,6 +40,7 @@ export async function findPlacementByToken(db: D1Database, token: string, now: D
     firstWeekInfo: p.firstWeekInfo, ongoingInfo: p.ongoingInfo, glossary: p.glossary, faq: p.faq,
     studentName: p.studentName, startDate: p.startDate, endDate: p.endDate,
     project: p.project, learningGoals: p.learningGoals, studentInfo: p.studentInfo,
+    school: p.school, programme: p.programme,
     checklist: p.checklist.map(({ id, label, description, position, doneAt }) => ({ id, label, description, position, doneAt })),
   };
 }

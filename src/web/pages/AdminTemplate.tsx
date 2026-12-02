@@ -1,4 +1,5 @@
 import type { LocationType, ResourceLink, TemplateDto } from "@shared/types";
+import { useDocumentTitle } from "../lib/useDocumentTitle";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, getTemplate, putTemplate } from "../api";
 import { Button } from "@/components/motion/button/base";
@@ -22,6 +23,7 @@ const errorMessage = (e: unknown) =>
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready" };
 
 export function AdminTemplate() {
+  useDocumentTitle("Template – Onboardly");
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [draft, setDraft] = useState<TemplateDto | null>(null);
   const [saveState, setSaveState] = useState<ButtonState>("idle");

@@ -18,6 +18,7 @@ const LINK = "https://onboardly.example.com/s/AbCdEfGhIjKlMnOpQrStUv";
 const placement = (over: Partial<PlacementDto> = {}): PlacementDto => ({
   id: 1, studentName: "Maja Lindqvist", studentEmail: "maja@example.com",
   startDate: "2026-01-12", endDate: "2026-03-20", project: "Build a thing", learningGoals: "", studentInfo: "",
+  school: "Chas Academy", programme: "Fullstack JavaScript",
   companyName: "Chas Academy", companyInfo: "", companyWebsite: "https://chasacademy.se", resources: [],
   contactName: "", contactEmail: "", contactPhone: "", locationType: "onsite", address: "", schedule: "",
   supervisorInfo: "", preboardingInfo: "", firstDayInfo: "", firstWeekInfo: "", ongoingInfo: "", glossary: "", faq: [],
@@ -46,6 +47,41 @@ describe("AdminStudents list", () => {
     const row = link.closest("li")!;
     expect(within(row).getByText(/1 of 2 done/i)).toBeTruthy();
     expect(within(row).getByText(/12 Jan 2026/)).toBeTruthy();
+  });
+
+  it("shows the programme and school for each student", async () => {
+    vi.mocked(listPlacements).mockResolvedValue([placement()]);
+    renderPage();
+    const row = (await screen.findByRole("link", { name: /Maja Lindqvist/ })).closest("li")!;
+    expect(within(row).getByText(/Fullstack JavaScript/)).toBeTruthy();
+    expect(within(row).getByText(/Chas Academy/)).toBeTruthy();
+  });
+
+  it("shows the student's email and whether the link is active", async () => {
+    vi.mocked(listPlacements).mockResolvedValue([placement({ studentEmail: "maja@example.com" })]);
+    renderPage();
+    const row = (await screen.findByRole("link", { name: /Maja Lindqvist/ })).closest("li")!;
+    expect(within(row).getByText("maja@example.com")).toBeTruthy();
+    expect(within(row).getByText(/link active/i)).toBeTruthy();
+  });
+
+  it("lists students with the most open items first", async () => {
+    const item = (id: number, done: boolean) => ({ id, label: `i${id}`, description: "", position: id, doneAt: done ? "2026-01-05T10:00:00.000Z" : null, doneBy: null });
+    vi.mocked(listPlacements).mockResolvedValue([
+      placement({ id: 1, studentName: "Alla Klara", checklist: [item(1, true), item(2, true)] }),
+      placement({ id: 2, studentName: "Nils Nyss", checklist: [item(3, false), item(4, false)] }),
+    ]);
+    renderPage();
+    await screen.findByRole("link", { name: /Nils Nyss/ });
+    const names = screen.getAllByRole("link").map((l) => l.textContent).filter((t) => /Alla|Nils/.test(t ?? ""));
+    expect(names).toEqual(["Nils Nyss", "Alla Klara"]);
+  });
+
+  it("sets a descriptive page title", async () => {
+    vi.mocked(listPlacements).mockResolvedValue([]);
+    renderPage();
+    await screen.findByText(/no students yet/i);
+    expect(document.title).toBe("Students – Onboardly");
   });
 
   it("shows an empty state when there are no students", async () => {
@@ -92,6 +128,8 @@ describe("AdminStudents create", () => {
     });
 
     expect(await screen.findByText(LINK)).toBeTruthy();
+    // focus moves to the one-time link panel so it cannot be missed (it appears far from the form)
+    expect(document.activeElement).toBe(screen.getByRole("region", { name: /link for maja/i }));
     expect(screen.getByText(/will not be shown again/i)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /copy link/i }));
     expect(writeText).toHaveBeenCalledWith(LINK);

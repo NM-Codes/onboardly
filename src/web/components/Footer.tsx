@@ -8,9 +8,10 @@ export function Footer() {
         href={poweredBy.href}
         target="_blank"
         rel="noopener noreferrer"
-        className="font-medium underline underline-offset-4 hover:text-foreground"
+        className="inline-block py-1.5 font-medium underline underline-offset-4 hover:text-foreground"
       >
         {poweredBy.name}
+        <span className="sr-only"> (opens in a new tab)</span>
       </a>
     </footer>
   );

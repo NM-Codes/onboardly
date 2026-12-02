@@ -39,6 +39,8 @@ export interface PlacementInput {
   project: string;
   learningGoals: string;
   studentInfo: string;
+  school: string; // the student's school (lärosäte)
+  programme: string; // the student's programme (utbildning)
 }
 export interface ChecklistItem {
   id: number;

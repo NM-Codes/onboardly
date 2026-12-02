@@ -14,6 +14,7 @@ import { Section, SelectField, TextArea } from "../components/form";
 import { StatusBadge } from "../components/StatusBadge";
 import { StudentFields } from "../components/StudentFields";
 import { formatDate, formatDateTime, validateStudent } from "../lib/format";
+import { useDocumentTitle } from "../lib/useDocumentTitle";
 
 const LOCATIONS = [
   { value: "onsite", label: "On-site" },
@@ -26,6 +27,7 @@ export function AdminStudentDetail() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
   const [placement, setPlacement] = useState<PlacementDto | null>(null);
+  useDocumentTitle(placement ? `${placement.studentName} – Onboardly` : "Student – Onboardly");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [draft, setDraft] = useState<PlacementDto | null>(null);
 
@@ -107,6 +109,7 @@ export function AdminStudentDetail() {
       const updated = await updatePlacement(id, {
         studentName: draft.studentName, studentEmail: draft.studentEmail, startDate: draft.startDate, endDate: draft.endDate,
         project: draft.project, learningGoals: draft.learningGoals, studentInfo: draft.studentInfo,
+        school: draft.school, programme: draft.programme,
         schedule: draft.schedule, locationType: draft.locationType, address: draft.address,
       });
       setPlacement(updated);
@@ -152,10 +155,13 @@ export function AdminStudentDetail() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <div>
-        <Link to="/admin/students" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+        <Link to="/admin/students" className="inline-block py-1.5 text-sm text-muted-foreground underline-offset-4 hover:underline">
           ← All students
         </Link>
         <h1 className="mt-1 text-2xl font-semibold">{placement.studentName}</h1>
+        {placement.programme || placement.school ? (
+          <p className="font-medium">{[placement.programme, placement.school].filter(Boolean).join(" · ")}</p>
+        ) : null}
         <p className="text-muted-foreground">
           {formatDate(placement.startDate)} – {formatDate(placement.endDate)}
         </p>

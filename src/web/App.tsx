@@ -1,5 +1,6 @@
 import { Navigate, NavLink, Outlet, Route, Routes } from "react-router";
 import { Logos } from "./components/Logos";
+import { SkipLink } from "./components/SkipLink";
 import { Footer } from "./components/Footer";
 import { AdminStudentDetail } from "./pages/AdminStudentDetail";
 import { AdminStudents } from "./pages/AdminStudents";
@@ -15,6 +16,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 function AdminLayout() {
   return (
     <div className="min-h-screen">
+      <SkipLink />
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <Logos productHref="/admin/students" />
@@ -28,7 +30,7 @@ function AdminLayout() {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 outline-none">
         <Outlet />
       </main>
       <Footer />
