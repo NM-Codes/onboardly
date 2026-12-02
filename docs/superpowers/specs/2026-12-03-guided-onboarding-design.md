@@ -21,7 +21,7 @@ Två krav från användaren styr hela designen:
 ## Mål
 
 - Studentsidan blir en guidad gång: spalt till vänster, innehåll till höger, i ordning.
-- Varje avsnitt har text och noll eller flera frågor. Svaret rättas på servern. Fel svar ger **Retry**. **Continue** aktiveras först när alla rättbara frågor i avsnittet är rätt och alla fritextfrågor är besvarade.
+- Varje avsnitt har text och noll eller flera frågor. Svaret rättas på servern. Fel svar ger **Retry**. Varje rättbar fråga har **högst 3 försök** (onboarding, inget prov): efter tredje felet visas rätt svar och förklaring, frågan räknas som klar och studenten får gå vidare. **Continue** aktiveras när alla rättbara frågor i avsnittet är rätt eller har använt sina 3 försök, och alla fritextfrågor är besvarade.
 - Studentens framsteg sparas. När studenten öppnar länken igen fortsätter hen där hen slutade.
 - "Din praktik" (personligt) och studentens egna anteckningar finns som egna avsnitt.
 - Handläggaren ser per student: framsteg, fritextsvar, anteckningar och vilka frågor som gick fel, samt kan hjälpa en student förbi ett avsnitt.
@@ -86,7 +86,7 @@ Alla frågor har id, fråga (`prompt`) och, för rättbara typer, en valfri för
 
 - **Drag-and-drop** ingår inte i första bygget. WCAG 2.5.7 kräver ändå ett sätt som inte kräver drag, och det sättet (lista/knappar) är själva funktionen. Drag kan läggas ovanpå senare utan att ändra data.
 - Antal frågor per avsnitt är inte begränsat. Ett avsnitt utan frågor är klart när studenten klickat Continue.
-- Retry rensar svaret och låter studenten försöka igen. Antalet försök räknas.
+- Retry rensar svaret och låter studenten försöka igen, högst 3 försök per fråga. Efter tredje felet visas rätt svar + förklaring och Continue blir tillgänglig.
 
 ## Datamodell
 
@@ -128,7 +128,7 @@ Fält som blir oanvända på studenten och i studentvyn: `supervisor_info`, `pre
 Student (token i sökvägen, samma neutrala `404 {"error":"link_invalid"}` som idag för okänd/avstängd/utgången/ersatt länk, även vid skrivning):
 
 - `GET /api/student/:token` – returnerar personligt, gemensamt innehåll och framsteg. **Frågor skickas utan facit**: `choice` utan `correctOptionId`; `match` med högersidorna blandade och utan koppling; `order` med posterna i blandad ordning; inga förklaringar innan svar.
-- `POST /api/student/:token/answers` `{ questionId, answer }` – rättar på servern mot den levande mallen, sparar försök och svar, returnerar `{ correct, wrong?: [radId], explanation? , stepComplete }`. Fritext returnerar `{ saved: true }`.
+- `POST /api/student/:token/answers` `{ questionId, answer }` – rättar på servern mot den levande mallen, sparar försök och svar, returnerar `AnswerResult { correct, wrong: [radId], explanation, attempts, attemptsLeft, solution }` (`explanation` och `solution` bara när svaret är rätt respektive när 3 försök är förbrukade; annars `""`/`null`). Fritext returnerar `correct: true`. Fjärde försöket på en fråga med 3 förbrukade försök → `409`.
 - `POST /api/student/:token/steps/:stepId/complete` – studenten trycker Continue; servern kontrollerar villkoren och skapar `step_completions`-raden.
 - `PUT /api/student/:token/notes` `{ text }` – sparar studentens anteckningar.
 - Alla svar har `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex` (som idag). Storleksgränser på all text. Begränsning av antal svar per fråga och tid (se "Överlåtet åt byggaren").

@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import app from "../../src/worker/index";
+import { validateOnboarding } from "../../src/worker/onboardingValidation";
 import type { TemplateDto } from "../../src/shared/types";
 
 const devEnv = { ...env, ENVIRONMENT: "development", DEV_ACCESS_EMAIL: "handler@example.com" };
@@ -42,6 +43,7 @@ const full = (over: Partial<TemplateDto> = {}): TemplateDto => ({
     { label: "Get laptop", description: "From IT" },
     { label: "Meet team", description: "" },
   ],
+  onboarding: { categories: [] },
   ...over,
 });
 
@@ -104,6 +106,70 @@ describe("GET/PUT /api/admin/template", () => {
     await call("PUT", t);
     await call("PUT", full({ companyName: "Changed", companyWebsite: "javascript:alert(1)" }));
     expect(((await (await call("GET")).json()) as TemplateDto).companyName).toBe("Acme AB");
+  });
+});
+
+describe("onboarding content", () => {
+  const rich = {
+    categories: [
+      {
+        id: "c1",
+        title: "Start",
+        steps: [
+          {
+            id: "s1",
+            title: "Step",
+            body: "Body",
+            questions: [
+              {
+                id: "q1", type: "choice", prompt: "Pick", correctOptionId: "q1-a", explanation: "Because",
+                options: [{ id: "q1-a", text: "A" }, { id: "q1-b", text: "B" }],
+              },
+              { id: "q2", type: "text", prompt: "Reflect" },
+              {
+                id: "q3", type: "match", prompt: "Match", explanation: "",
+                pairs: [{ id: "q3-1", left: "L1", right: "R1", rightId: "k9x2" }, { id: "q3-2", left: "L2", right: "R2", rightId: "m3q7" }],
+              },
+              {
+                id: "q4", type: "order", prompt: "Order", explanation: "",
+                items: [{ id: "q4-1", text: "First" }, { id: "q4-2", text: "Second" }, { id: "q4-3", text: "Third" }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  } as TemplateDto["onboarding"];
+
+  it("GET returns an empty onboarding by default", async () => {
+    const t = (await (await call("GET")).json()) as TemplateDto;
+    expect(t.onboarding).toEqual({ categories: [] });
+  });
+
+  it("PUT then GET round-trips an onboarding with all four question types", async () => {
+    const t = full({ onboarding: rich });
+    const put = await call("PUT", t);
+    expect(put.status).toBe(200);
+    expect(((await put.json()) as TemplateDto).onboarding).toEqual(rich);
+    expect(((await (await call("GET")).json()) as TemplateDto).onboarding).toEqual(rich);
+  });
+
+  it("PUT with an invalid onboarding returns 400 validation_failed and saves nothing", async () => {
+    await call("PUT", full());
+    const bad = { ...full({ companyName: "Changed" }), onboarding: { categories: "nope" } };
+    const res = await call("PUT", bad);
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string; message: string };
+    expect(body.error).toBe("validation_failed");
+    expect(body.message).toBe(validateOnboarding(bad.onboarding));
+    const got = (await (await call("GET")).json()) as TemplateDto;
+    expect(got.companyName).toBe("Acme AB");
+    expect(got.onboarding).toEqual({ categories: [] });
+  });
+
+  it("PUT without onboarding returns 400", async () => {
+    const { onboarding: _o, ...rest } = full();
+    expect((await call("PUT", rest)).status).toBe(400);
   });
 });
 

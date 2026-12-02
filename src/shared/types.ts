@@ -30,6 +30,7 @@ export interface OnboardingInfo {
 }
 export interface TemplateDto extends OnboardingInfo {
   checklist: { label: string; description: string }[];
+  onboarding: OnboardingContent;
 }
 export interface PlacementInput {
   studentName: string;
@@ -55,6 +56,133 @@ export interface PlacementDto extends OnboardingInfo, PlacementInput {
   linkRevokedAt: string | null;
   checklist: ChecklistItem[];
 }
-export type StudentViewDto = Omit<PlacementDto, "id" | "studentEmail" | "linkRevokedAt" | "checklist"> & {
-  checklist: Omit<ChecklistItem, "doneBy">[];
-};
+/** What the student's link returns. Personal data comes from the placement, `company` and `onboarding` from the live template. */
+export interface StudentViewDto {
+  studentName: string;
+  startDate: string;
+  endDate: string;
+  school: string;
+  programme: string;
+  internship: {
+    contactName: string;
+    contactEmail: string;
+    contactPhone: string;
+    locationType: LocationType;
+    address: string;
+    schedule: string;
+    firstDayInfo: string;
+    project: string;
+    learningGoals: string;
+    studentInfo: string;
+    checklist: Omit<ChecklistItem, "doneBy">[];
+  };
+  company: {
+    name: string;
+    info: string;
+    website: string;
+    resources: ResourceLink[];
+    glossary: string;
+    faq: FaqItem[];
+  };
+  onboarding: PublicOnboarding;
+  progress: StudentProgress;
+  notes: string;
+}
+
+export type QuestionType = "choice" | "text" | "match" | "order";
+export interface ChoiceQuestion {
+  id: string;
+  type: "choice";
+  prompt: string;
+  options: { id: string; text: string }[];
+  correctOptionId: string;
+  explanation: string;
+}
+export interface TextQuestion {
+  id: string;
+  type: "text";
+  prompt: string;
+}
+export interface MatchQuestion {
+  id: string;
+  type: "match";
+  prompt: string;
+  // id identifies the row (left side); rightId identifies the right side shown as a choice.
+  // They are independent so the public choices cannot be linked to rows by id.
+  pairs: { id: string; left: string; right: string; rightId: string }[];
+  explanation: string;
+}
+export interface OrderQuestion {
+  id: string;
+  type: "order";
+  prompt: string;
+  items: { id: string; text: string }[]; // in the correct order
+  explanation: string;
+}
+export type Question = ChoiceQuestion | TextQuestion | MatchQuestion | OrderQuestion;
+export interface Step {
+  id: string;
+  title: string;
+  body: string;
+  questions: Question[];
+}
+export interface Category {
+  id: string;
+  title: string;
+  steps: Step[];
+}
+export interface OnboardingContent {
+  categories: Category[];
+}
+
+// Public variants: no answer key
+export type PublicQuestion =
+  | { id: string; type: "choice"; prompt: string; options: { id: string; text: string }[] }
+  | { id: string; type: "text"; prompt: string }
+  | {
+      id: string;
+      type: "match";
+      prompt: string;
+      rows: { id: string; left: string }[];
+      choices: { id: string; text: string }[]; // id = pair rightId, never the pair id
+    }
+  | { id: string; type: "order"; prompt: string; items: { id: string; text: string }[] }; // shuffled
+export interface PublicStep {
+  id: string;
+  title: string;
+  body: string;
+  questions: PublicQuestion[];
+}
+export interface PublicCategory {
+  id: string;
+  title: string;
+  steps: PublicStep[];
+}
+export interface PublicOnboarding {
+  categories: PublicCategory[];
+}
+
+export type Answer =
+  | { optionId: string }
+  | { text: string }
+  | { pairs: Record<string, string> } // row id (pair id) -> chosen choice id (pair rightId)
+  | { order: string[] };
+export interface AnswerResult {
+  correct: boolean;
+  wrong: string[];
+  explanation: string; // only after a correct answer or once the tries are used up
+  attempts: number;
+  attemptsLeft: number;
+  solution: Answer | null; // only once a gradable question's tries are used up without a correct answer
+}
+export interface QuestionProgress {
+  attempts: number;
+  correct: boolean;
+  answer: Answer | null;
+  // Filled only in the student view, for a gradable question whose tries are used up without a correct answer.
+  solution: Answer | null;
+}
+export interface StudentProgress {
+  questions: Record<string, QuestionProgress>;
+  completedStepIds: string[];
+}

@@ -1,4 +1,4 @@
-import type { OnboardingInfo, TemplateDto } from "../../shared/types";
+import type { OnboardingContent, OnboardingInfo, TemplateDto } from "../../shared/types";
 
 /** Column order shared by `template` and `placements` (the info columns). */
 export const INFO_COLUMNS = [
@@ -43,18 +43,23 @@ export function rowToInfo(r: Record<string, unknown>): OnboardingInfo {
 
 export async function getTemplate(db: D1Database): Promise<TemplateDto> {
   const [row, items] = await db.batch([
-    db.prepare(`SELECT ${INFO_COLUMNS.join(", ")} FROM template WHERE id = 1`),
+    db.prepare(`SELECT ${INFO_COLUMNS.join(", ")}, onboarding FROM template WHERE id = 1`),
     db.prepare("SELECT label, description FROM template_checklist_items ORDER BY position"),
   ]);
-  const info = rowToInfo(row!.results[0] as Record<string, unknown>);
-  return { ...info, checklist: items!.results as TemplateDto["checklist"] };
+  const r = row!.results[0] as Record<string, unknown>;
+  return {
+    ...rowToInfo(r),
+    checklist: items!.results as TemplateDto["checklist"],
+    // Not part of INFO_COLUMNS: onboarding content is not copied to placements.
+    onboarding: JSON.parse(r.onboarding as string) as OnboardingContent,
+  };
 }
 
 /** Replaces the whole template atomically (one batch = one transaction in D1). */
 export async function saveTemplate(db: D1Database, t: TemplateDto): Promise<TemplateDto> {
   const set = INFO_COLUMNS.map((c) => `${c} = ?`).join(", ");
   await db.batch([
-    db.prepare(`UPDATE template SET ${set} WHERE id = 1`).bind(...infoToValues(t)),
+    db.prepare(`UPDATE template SET ${set}, onboarding = ? WHERE id = 1`).bind(...infoToValues(t), JSON.stringify(t.onboarding)),
     db.prepare("DELETE FROM template_checklist_items"),
     ...t.checklist.map((c, position) =>
       db

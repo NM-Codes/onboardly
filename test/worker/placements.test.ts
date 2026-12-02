@@ -36,6 +36,7 @@ const template = (over: Partial<TemplateDto> = {}): TemplateDto => ({
   supervisorInfo: "s", preboardingInfo: "p", firstDayInfo: "d", firstWeekInfo: "w", ongoingInfo: "o",
   glossary: "g", faq: [{ question: "Q?", answer: "A" }],
   checklist: [{ label: "One", description: "d1" }, { label: "Two", description: "" }],
+  onboarding: { categories: [] },
   ...over,
 });
 

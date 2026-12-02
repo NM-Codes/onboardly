@@ -1,4 +1,5 @@
 import type { FaqItem, LocationType, OnboardingInfo, PlacementInput, ResourceLink, TemplateDto } from "../shared/types";
+import { validateOnboarding } from "./onboardingValidation";
 
 const MAX_TEXT = 10_000;
 const MAX_SHORT = 500;
@@ -106,7 +107,9 @@ export function validateTemplate(x: unknown): TemplateDto | string {
     if (typeof c === "string") return c;
     checklist.push(c);
   }
-  return { ...info, checklist };
+  const onboarding = validateOnboarding((x as Obj).onboarding);
+  if (typeof onboarding === "string") return onboarding;
+  return { ...info, checklist, onboarding };
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
