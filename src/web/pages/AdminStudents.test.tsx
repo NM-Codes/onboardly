@@ -83,7 +83,7 @@ describe("AdminStudents create", () => {
     renderPage();
 
     await fill(user);
-    await user.type(screen.getByLabelText("LIA project"), "Build a thing");
+    await user.type(screen.getByLabelText("Internship project"), "Build a thing");
     await user.click(screen.getByRole("button", { name: /create student/i }));
 
     await waitFor(() => expect(createPlacement).toHaveBeenCalledTimes(1));

@@ -18,7 +18,7 @@ export function StudentFields({
         <Input label="Start date" type="date" value={value.startDate} onChange={(v) => onChange({ startDate: v })} />
         <Input label="End date" type="date" value={value.endDate} onChange={(v) => onChange({ endDate: v })} />
       </div>
-      <TextArea label="LIA project" rows={3} value={value.project} onChange={(v) => onChange({ project: v })} />
+      <TextArea label="Internship project" rows={3} value={value.project} onChange={(v) => onChange({ project: v })} />
       <TextArea label="Learning goals" rows={3} value={value.learningGoals} onChange={(v) => onChange({ learningGoals: v })} />
       <TextArea label="About the student" rows={3} value={value.studentInfo} onChange={(v) => onChange({ studentInfo: v })} />
     </>

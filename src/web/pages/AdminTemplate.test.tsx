@@ -18,7 +18,7 @@ const template = (over: Partial<TemplateDto> = {}): TemplateDto => ({
   contactName: "Sam", contactEmail: "sam@acme.example.com", contactPhone: "123",
   locationType: "hybrid", address: "Main St 1", schedule: "9-17",
   supervisorInfo: "s", preboardingInfo: "p", firstDayInfo: "d", firstWeekInfo: "w", ongoingInfo: "o",
-  glossary: "LIA", faq: [{ question: "Dress code?", answer: "Casual" }],
+  glossary: "Internship", faq: [{ question: "Dress code?", answer: "Casual" }],
   checklist: [{ label: "Sign NDA", description: "" }, { label: "Get laptop", description: "From IT" }],
   ...over,
 });

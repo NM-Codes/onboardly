@@ -32,7 +32,7 @@ const full = (over: Partial<TemplateDto> = {}): TemplateDto => ({
   firstDayInfo: "Day one",
   firstWeekInfo: "Week one",
   ongoingInfo: "Ongoing",
-  glossary: "LIA – workplace learning",
+  glossary: "Internship – workplace learning",
   faq: [
     { question: "Dress code?", answer: "Casual" },
     { question: "Lunch?", answer: "12:00" },

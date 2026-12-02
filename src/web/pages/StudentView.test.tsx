@@ -18,7 +18,7 @@ const view = (over: Partial<StudentViewDto> = {}): StudentViewDto => ({
   contactName: "Sam Supervisor", contactEmail: "sam@example.com", contactPhone: "+46 70 000 00 00",
   locationType: "hybrid", address: "Main St 1", schedule: "Mon-Fri 9-17",
   supervisorInfo: "Sam is your supervisor", preboardingInfo: "Pre text", firstDayInfo: "Day one text",
-  firstWeekInfo: "Week one text", ongoingInfo: "Ongoing text", glossary: "LIA - workplace learning",
+  firstWeekInfo: "Week one text", ongoingInfo: "Ongoing text", glossary: "Internship - workplace learning",
   faq: [
     { question: "Dress code?", answer: "Casual" },
     { question: "Lunch?", answer: "At noon" },
@@ -73,7 +73,7 @@ describe("StudentView content", () => {
     for (const text of [
       "Chas Academy", "Sam Supervisor", "sam@example.com", "+46 70 000 00 00", "Main St 1", "Mon-Fri 9-17",
       "Build a thing", "Learn React", "Likes cats", "Sam is your supervisor", "Pre text", "Day one text",
-      "Week one text", "Ongoing text", "LIA - workplace learning", "Handbook", "Read first", "NDA",
+      "Week one text", "Ongoing text", "Internship - workplace learning", "Handbook", "Read first", "NDA",
     ]) {
       expect(screen.getAllByText(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).length, text).toBeGreaterThan(0);
     }
