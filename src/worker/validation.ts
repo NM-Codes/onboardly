@@ -1,4 +1,4 @@
-import type { FaqItem, LocationType, OnboardingInfo, ResourceLink, TemplateDto } from "../shared/types";
+import type { FaqItem, LocationType, OnboardingInfo, PlacementInput, ResourceLink, TemplateDto } from "../shared/types";
 
 const MAX_TEXT = 10_000;
 const MAX_SHORT = 500;
@@ -107,4 +107,53 @@ export function validateTemplate(x: unknown): TemplateDto | string {
     checklist.push(c);
   }
   return { ...info, checklist };
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function isRealDate(s: string): boolean {
+  if (!DATE_RE.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
+}
+
+export function validatePlacementInput(x: unknown): PlacementInput | string {
+  if (!isObj(x)) return "body must be an object";
+  const out: Record<string, string> = {};
+  for (const [k, max] of [
+    ["studentName", MAX_SHORT], ["studentEmail", MAX_SHORT], ["startDate", 10], ["endDate", 10],
+    ["project", MAX_TEXT], ["learningGoals", MAX_TEXT], ["studentInfo", MAX_TEXT],
+  ] as const) {
+    const v = str(x, k, max);
+    if (typeof v !== "string") return v.error;
+    out[k] = v;
+  }
+  if (out.studentName!.trim() === "") return "studentName is required";
+  if (!isRealDate(out.startDate!)) return "startDate must be a valid YYYY-MM-DD date";
+  if (!isRealDate(out.endDate!)) return "endDate must be a valid YYYY-MM-DD date";
+  if (out.endDate! < out.startDate!) return "endDate must not be before startDate";
+  return out as unknown as PlacementInput;
+}
+
+/** `done` for a checklist PATCH. */
+export function validateChecklistPatch(
+  x: unknown,
+): { label?: string; description?: string; done?: boolean } | string {
+  if (!isObj(x)) return "body must be an object";
+  const out: { label?: string; description?: string; done?: boolean } = {};
+  if ("label" in x) {
+    const v = str(x, "label", MAX_SHORT);
+    if (typeof v !== "string") return v.error;
+    if (v.trim() === "") return "checklist label is required";
+    out.label = v;
+  }
+  if ("description" in x) {
+    const v = str(x, "description");
+    if (typeof v !== "string") return v.error;
+    out.description = v;
+  }
+  if ("done" in x) {
+    if (typeof x.done !== "boolean") return "done must be a boolean";
+    out.done = x.done;
+  }
+  return out;
 }
