@@ -1,4 +1,6 @@
-import type { ChecklistItem, OnboardingInfo, PlacementDto, PlacementInput, TemplateDto } from "@shared/types";
+import type {
+  ChecklistItem, OnboardingInfo, PlacementDto, PlacementInput, StudentViewDto, TemplateDto,
+} from "@shared/types";
 
 export class ApiError extends Error {
   constructor(
@@ -59,3 +61,6 @@ export const updateChecklistItem = (id: number, itemId: number, patch: { label?:
   request<ChecklistItem>(`${base(id)}/checklist/${itemId}`, { method: "PATCH", body: JSON.stringify(patch) });
 export const deleteChecklistItem = (id: number, itemId: number) =>
   request<void>(`${base(id)}/checklist/${itemId}`, { method: "DELETE" });
+
+/** Public (no login): the token in the path is the credential. A 404 means "link does not work" for any reason. */
+export const getStudentView = (token: string) => request<StudentViewDto>(`/api/student/${encodeURIComponent(token)}`);

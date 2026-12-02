@@ -2,6 +2,7 @@ import { Navigate, NavLink, Outlet, Route, Routes } from "react-router";
 import { AdminStudentDetail } from "./pages/AdminStudentDetail";
 import { AdminStudents } from "./pages/AdminStudents";
 import { AdminTemplate } from "./pages/AdminTemplate";
+import { StudentView } from "./pages/StudentView";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-full px-4 py-2 text-sm font-medium transition-colors ${
@@ -32,16 +33,6 @@ function AdminLayout() {
   );
 }
 
-/** Stand-in until the real page is built (planned task 10). */
-function ComingSoon({ title }: { title: string }) {
-  return (
-    <div>
-      <h1 className="text-2xl font-semibold">{title}</h1>
-      <p className="mt-2 text-muted-foreground">This page is not built yet.</p>
-    </div>
-  );
-}
-
 export function App() {
   return (
     <Routes>
@@ -50,7 +41,7 @@ export function App() {
         <Route path="/admin/students" element={<AdminStudents />} />
         <Route path="/admin/students/:id" element={<AdminStudentDetail />} />
       </Route>
-      <Route path="/s/:token" element={<ComingSoon title="Your onboarding" />} />
+      <Route path="/s/:token" element={<StudentView />} />
       <Route path="*" element={<Navigate to="/admin/template" replace />} />
     </Routes>
   );
