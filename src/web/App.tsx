@@ -1,5 +1,5 @@
-import { Link, Navigate, NavLink, Outlet, Route, Routes } from "react-router";
-import { Brand } from "./components/Brand";
+import { Navigate, NavLink, Outlet, Route, Routes } from "react-router";
+import { Logos } from "./components/Logos";
 import { Footer } from "./components/Footer";
 import { AdminStudentDetail } from "./pages/AdminStudentDetail";
 import { AdminStudents } from "./pages/AdminStudents";
@@ -16,14 +16,8 @@ function AdminLayout() {
   return (
     <div className="min-h-screen">
       <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <Link to="/admin/students" aria-label="Onboardly home" className="flex items-center gap-3">
-            <Brand />
-            <span className="hidden items-center gap-2 border-l border-border pl-3 text-sm font-semibold sm:flex">
-              <img src="/onboardly-logo.svg" alt="" className="size-6" />
-              Onboardly
-            </span>
-          </Link>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <Logos productHref="/admin/students" />
           <nav aria-label="Main" className="flex gap-1">
             <NavLink to="/admin/students" className={navClass}>
               Students
@@ -34,7 +28,7 @@ function AdminLayout() {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-4xl px-4 py-8">
+      <main className="mx-auto max-w-6xl px-4 py-8">
         <Outlet />
       </main>
       <Footer />

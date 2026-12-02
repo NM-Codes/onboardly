@@ -70,6 +70,7 @@ export function AdminStudents() {
         </section>
       ) : null}
 
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <Section title="Your students">
         {loadError ? (
           <div className="flex flex-col items-start gap-3">
@@ -85,7 +86,7 @@ export function AdminStudents() {
             Loading students…
           </p>
         ) : placements.length === 0 ? (
-          <p className="text-muted-foreground">No students yet. Add the first one below.</p>
+          <p className="text-muted-foreground">No students yet. Add the first one with the form.</p>
         ) : (
           <ul className="flex flex-col gap-3">
             {placements.map((p) => {
@@ -128,6 +129,7 @@ export function AdminStudents() {
           </div>
         </Section>
       </form>
+      </div>
     </div>
   );
 }

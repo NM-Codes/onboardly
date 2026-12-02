@@ -87,7 +87,7 @@ test.describe.serial("handler creates a student, student opens the link", () => 
 
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome, Maja Lindqvist");
       await expect(page.getByRole("banner").getByRole("img", { name: "Chas Academy" })).toBeVisible();
-      for (const name of ["Your placement", "About Chas Academy", "Contact", "Your preparation", "Your checklist", "Frequently asked questions"]) {
+      for (const name of ["Your placement", "About Chas Academy", "Contact", "Your preparation", "Your checklist", "FAQ"]) {
         await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
       }
       await expect(page.getByText("Build a small web app.")).toBeVisible();
@@ -95,7 +95,7 @@ test.describe.serial("handler creates a student, student opens the link", () => 
       await expect(page.getByText("Sign the NDA")).toBeVisible();
       await expect(page.getByText("Pending", { exact: true })).toHaveCount(2);
       // no handler UI and no handler data
-      await expect(page.getByRole("navigation")).toHaveCount(0);
+      await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
       await expect(page.locator("body")).not.toContainText("maja@example.com");
       await expect(page.locator("body")).not.toContainText(HANDLER_EMAIL);
     });

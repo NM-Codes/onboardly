@@ -94,7 +94,7 @@ export function AdminTemplate() {
   }
 
   return (
-    <form onSubmit={save} noValidate className="flex flex-col gap-6">
+    <form onSubmit={save} noValidate className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold">Onboarding template</h1>
         <p className="mt-1 text-muted-foreground">

@@ -73,7 +73,7 @@ describe("StudentView content", () => {
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toContain("Maja Lindqvist");
     for (const name of [
       /^about chas academy$/i, /contact/i, /^schedule$/i, /your placement/i, /your preparation/i,
-      /phase 1/i, /phase 2/i, /phase 3/i, /phase 4/i, /your checklist/i, /frequently asked/i, /glossary/i,
+      /phase 1/i, /phase 2/i, /phase 3/i, /phase 4/i, /your checklist/i, /^faq$/i, /glossary/i,
     ]) {
       expect(heading(name), String(name)).toBeTruthy();
     }
@@ -124,7 +124,7 @@ describe("StudentView content", () => {
     await screen.findByRole("heading", { level: 1 });
     for (const name of [
       /^about /i, /contact/i, /^schedule$/i, /your placement/i, /your preparation/i, /phase \d/i,
-      /your checklist/i, /frequently asked/i, /glossary/i,
+      /your checklist/i, /^faq$/i, /glossary/i,
     ]) {
       expect(screen.queryByRole("heading", { name }), String(name)).toBeNull();
     }
@@ -138,6 +138,38 @@ describe("StudentView content", () => {
     expect(screen.queryByRole("heading", { name: /phase 1/i })).toBeNull();
     expect(screen.queryByRole("heading", { name: /phase 2/i })).toBeNull();
     expect(screen.queryByRole("heading", { name: /phase 4/i })).toBeNull();
+  });
+});
+
+describe("StudentView section navigation", () => {
+  it("offers a section nav whose links all point at real sections", async () => {
+    vi.mocked(getStudentView).mockResolvedValue(view());
+    const { container } = renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    const nav = screen.getByRole("navigation", { name: /sections/i });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((l) => l.textContent)).toEqual(
+      expect.arrayContaining(["Preparation", "About", "Contact", "Preboarding", "Checklist", "FAQ", "Glossary"]),
+    );
+    for (const l of links) {
+      const id = l.getAttribute("href")!.slice(1);
+      expect(container.querySelector(`#${id}`), id).not.toBeNull();
+    }
+  });
+
+  it("only links to sections that exist", async () => {
+    vi.mocked(getStudentView).mockResolvedValue(view({ ...EMPTY, firstWeekInfo: "x", faq: [{ question: "q", answer: "a" }], glossary: "g" }));
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    const labels = within(screen.getByRole("navigation", { name: /sections/i })).getAllByRole("link").map((l) => l.textContent);
+    expect(labels).toEqual(["First week", "FAQ", "Glossary"]);
+  });
+
+  it("has no nav when there is almost nothing to navigate", async () => {
+    vi.mocked(getStudentView).mockResolvedValue(view(EMPTY));
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("navigation")).toBeNull();
   });
 });
 

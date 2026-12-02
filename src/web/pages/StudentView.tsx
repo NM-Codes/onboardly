@@ -4,7 +4,7 @@ import { useParams } from "react-router";
 import { Button } from "@/components/motion/button/base";
 import { BouncyAccordion } from "@/components/motion/bouncy-accordion";
 import { ApiError, getStudentView } from "../api";
-import { Brand } from "../components/Brand";
+import { Logos } from "../components/Logos";
 import { Footer } from "../components/Footer";
 import { StatusBadge } from "../components/StatusBadge";
 import { formatDate } from "../lib/format";
@@ -23,15 +23,39 @@ function FreeText({ children }: { children: string }) {
   return <p className="whitespace-pre-wrap break-words leading-7">{children}</p>;
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, anchor, children }: { title: string; anchor?: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="rounded-2xl border border-border bg-card p-5 sm:p-7">
+    <section id={anchor} aria-labelledby={id} className="scroll-mt-20 rounded-2xl border border-border bg-card p-5 sm:p-7">
       <h2 id={id} className="text-xl font-semibold">
         {title}
       </h2>
       <div className="mt-3 flex flex-col gap-4">{children}</div>
     </section>
+  );
+}
+
+/** Pill navigation for small screens: jump straight to a section instead of scrolling a very long page. */
+function SectionNav({ items }: { items: { href: string; label: string }[] }) {
+  if (items.length < 3) return null;
+  return (
+    <nav
+      aria-label="Sections"
+      className="sticky top-2 z-10 -mx-1 overflow-x-auto rounded-full border border-border bg-card/95 p-1.5 shadow-sm backdrop-blur scrollbar-hide lg:hidden"
+    >
+      <ul className="flex w-max gap-1">
+        {items.map((i) => (
+          <li key={i.href}>
+            <a
+              href={`#${i.href}`}
+              className="block whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {i.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
@@ -47,7 +71,7 @@ function Tile({ label, children }: { label: string; children: ReactNode }) {
 function PhaseSection({ n, title, tag, children }: { n: number; title: string; tag?: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="rounded-2xl border border-border bg-card p-5 sm:p-7">
+    <section id={`phase-${n}`} aria-labelledby={id} className="scroll-mt-20 rounded-2xl border border-border bg-card p-5 sm:p-7">
       <div className="flex flex-wrap items-center gap-3 border-b border-border pb-4">
         <span aria-hidden className="grid size-8 place-items-center rounded-full bg-brand text-sm font-semibold text-primary-foreground">
           {n}
@@ -102,16 +126,19 @@ export function StudentView() {
   return (
     <div className="min-h-screen">
       <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
-          <Brand className="h-9" />
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+          <Logos />
           {state.status === "ready" ? (
             <p className="min-w-0 truncate text-sm text-muted-foreground">
-              {state.data.studentName} · Internship {formatDate(state.data.startDate)} – {formatDate(state.data.endDate)}
+              {state.data.studentName}
+              <span className="hidden sm:inline">
+                {" "}· Internship {formatDate(state.data.startDate)} – {formatDate(state.data.endDate)}
+              </span>
             </p>
           ) : null}
         </div>
       </header>
-      <main className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-6 sm:py-8">
+      <main className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-6 sm:py-8">
       {state.status === "loading" ? (
         <p role="status" className="text-muted-foreground">
           Loading your onboarding…
@@ -149,6 +176,21 @@ function Content({ d }: { d: StudentViewDto }) {
   const hasContact = Boolean(d.contactName || d.contactEmail || d.contactPhone);
   // "On-site" is the template default, so without an address it says nothing and the section is hidden.
   const hasPlace = Boolean(d.address) || d.locationType !== "onsite";
+  const hasAside = hasCompany || hasContact || Boolean(d.schedule);
+  const navItems = [
+    d.checklist.length > 0 && { href: "preparation", label: "Preparation" },
+    d.companyInfo || d.companyWebsite || d.resources.length ? { href: "about", label: "About" } : null,
+    hasContact && { href: "contact", label: "Contact" },
+    d.schedule && { href: "schedule", label: "Schedule" },
+    d.project || d.learningGoals || d.studentInfo ? { href: "placement", label: "Placement" } : null,
+    d.preboardingInfo || d.supervisorInfo ? { href: "phase-1", label: "Preboarding" } : null,
+    d.firstDayInfo && { href: "phase-2", label: "First day" },
+    d.firstWeekInfo && { href: "phase-3", label: "First week" },
+    d.ongoingInfo && { href: "phase-4", label: "Ongoing" },
+    d.checklist.length > 0 && { href: "checklist", label: "Checklist" },
+    d.faq.length > 0 && { href: "faq", label: "FAQ" },
+    d.glossary && { href: "glossary", label: "Glossary" },
+  ].filter((x): x is { href: string; label: string } => Boolean(x));
   const hasPlacement = Boolean(d.project || d.learningGoals || d.studentInfo);
 
   const phases = [
@@ -177,8 +219,10 @@ function Content({ d }: { d: StudentViewDto }) {
         </ul>
       </section>
 
+      <SectionNav items={navItems} />
+
       {d.checklist.length > 0 ? (
-        <section aria-labelledby="prep" className="rounded-2xl border border-border bg-card p-5 sm:p-7">
+        <section id="preparation" aria-labelledby="prep" className="scroll-mt-20 rounded-2xl border border-border bg-card p-5 sm:p-7">
           <h2 id="prep" className="text-lg font-semibold">Your preparation</h2>
           <div
             role="progressbar"
@@ -203,16 +247,11 @@ function Content({ d }: { d: StudentViewDto }) {
         </section>
       ) : null}
 
-      {hasPlacement ? (
-        <Section title="Your placement">
-          {d.project ? <Labeled label="Agreed project"><FreeText>{d.project}</FreeText></Labeled> : null}
-          {d.learningGoals ? <Labeled label="Your learning goals"><FreeText>{d.learningGoals}</FreeText></Labeled> : null}
-          {d.studentInfo ? <Labeled label="About you"><FreeText>{d.studentInfo}</FreeText></Labeled> : null}
-        </Section>
-      ) : null}
-
+      <div className={`grid items-start gap-5 ${hasAside ? "lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]" : ""}`}>
+        {hasAside ? (
+          <aside aria-label="About the company and contact" className="flex flex-col gap-5">
       {hasCompany ? (
-        <Section title={d.companyName ? `About ${d.companyName}` : "About the company"}>
+        <Section anchor="about" title={d.companyName ? `About ${d.companyName}` : "About the company"}>
           {d.companyInfo ? <FreeText>{d.companyInfo}</FreeText> : null}
           {website ? (
             <p>
@@ -250,7 +289,7 @@ function Content({ d }: { d: StudentViewDto }) {
       ) : null}
 
       {hasContact ? (
-        <Section title="Contact">
+        <Section anchor="contact" title="Contact">
           {d.contactName ? <p className="font-medium">{d.contactName}</p> : null}
           {d.contactEmail ? (
             <p>{email ? <a href={email} className={linkClass}>{d.contactEmail}</a> : d.contactEmail}</p>
@@ -260,8 +299,19 @@ function Content({ d }: { d: StudentViewDto }) {
       ) : null}
 
       {d.schedule ? (
-        <Section title="Schedule">
+        <Section anchor="schedule" title="Schedule">
           <FreeText>{d.schedule}</FreeText>
+        </Section>
+      ) : null}
+
+          </aside>
+        ) : null}
+        <div className="flex min-w-0 flex-col gap-5">
+      {hasPlacement ? (
+        <Section anchor="placement" title="Your placement">
+          {d.project ? <Labeled label="Agreed project"><FreeText>{d.project}</FreeText></Labeled> : null}
+          {d.learningGoals ? <Labeled label="Your learning goals"><FreeText>{d.learningGoals}</FreeText></Labeled> : null}
+          {d.studentInfo ? <Labeled label="About you"><FreeText>{d.studentInfo}</FreeText></Labeled> : null}
         </Section>
       ) : null}
 
@@ -282,7 +332,7 @@ function Content({ d }: { d: StudentViewDto }) {
       )}
 
       {d.checklist.length > 0 ? (
-        <Section title="Your checklist">
+        <Section anchor="checklist" title="Your checklist">
           <p className="text-sm text-muted-foreground">
             {done} of {d.checklist.length} done
           </p>
@@ -302,7 +352,7 @@ function Content({ d }: { d: StudentViewDto }) {
       ) : null}
 
       {d.faq.length > 0 ? (
-        <Section title="Frequently asked questions">
+        <Section anchor="faq" title="FAQ">
           <BouncyAccordion
             items={d.faq.map((f, i) => ({ id: String(i), title: f.question, description: <FreeText>{f.answer}</FreeText> }))}
             classNames={{ title: "whitespace-normal break-words text-left" }}
@@ -311,10 +361,12 @@ function Content({ d }: { d: StudentViewDto }) {
       ) : null}
 
       {d.glossary ? (
-        <Section title="Glossary">
+        <Section anchor="glossary" title="Glossary">
           <FreeText>{d.glossary}</FreeText>
         </Section>
       ) : null}
+        </div>
+      </div>
     </>
   );
 }

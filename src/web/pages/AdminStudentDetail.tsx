@@ -150,7 +150,7 @@ export function AdminStudentDetail() {
   const doneCount = placement.checklist.filter((c) => c.doneAt !== null).length;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <div>
         <Link to="/admin/students" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
           ← All students
