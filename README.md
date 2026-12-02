@@ -35,8 +35,9 @@ Onboardly serves a single company: the one that receives the interns and adds st
 with them. In the development data that company is Chas Academy. Its logo is shown in the coordinator navbar and
 at the top of the student page.
 
-- The logo is `public/logo.svg`, currently a **placeholder**. Replace the file with the company's real logo
-  (SVG or PNG), or point `logoSrc` at another file in `public/`.
+- The company logo is `public/chas-logo.svg`. To change it, replace the file (SVG or PNG) or point `logoSrc` at
+  another file in `public/`. The Onboardly mark is `public/onboardly-logo.svg` (also the favicon).
+- The footer credit ("Powered by ENEM" with a link) is `poweredBy` in `src/web/brand.ts`.
 - The company name (used as the logo's alt text, and as a text fallback if the image cannot load) is set in
   `src/web/brand.ts`.
 - The company's information that students read (about, contact, phases, FAQ) is edited on the **Template** page.

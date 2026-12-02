@@ -106,10 +106,10 @@
 }
 /* ---- Onboardly palette (from the design spec) mapped onto the shadcn-style tokens beUI uses ---- */
 :root {
-  --background: #fefcf6;
+  --background: #f3efe8;
   --foreground: #162a2c;
   --card: #fefcf6;
-  --muted: #f4efe6;
+  --muted: #f3efe8;
   --muted-foreground: #686867;
   --border: #d6e0e2;
   --primary: #162a2c;

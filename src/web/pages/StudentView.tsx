@@ -5,6 +5,7 @@ import { Button } from "@/components/motion/button/base";
 import { BouncyAccordion } from "@/components/motion/bouncy-accordion";
 import { ApiError, getStudentView } from "../api";
 import { Brand } from "../components/Brand";
+import { Footer } from "../components/Footer";
 import { StatusBadge } from "../components/StatusBadge";
 import { formatDate } from "../lib/format";
 import { safeHttpUrl, safeMailto, safeTel } from "../lib/url";
@@ -25,7 +26,7 @@ function FreeText({ children }: { children: string }) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+    <section aria-labelledby={id} className="rounded-2xl border border-border bg-card p-5 sm:p-7">
       <h2 id={id} className="text-xl font-semibold">
         {title}
       </h2>
@@ -34,10 +35,38 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+function Tile({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <li className="min-w-0 rounded-xl bg-muted px-4 py-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-0.5 break-words font-semibold">{children}</p>
+    </li>
+  );
+}
+
+function PhaseSection({ n, title, tag, children }: { n: number; title: string; tag?: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="rounded-2xl border border-border bg-card p-5 sm:p-7">
+      <div className="flex flex-wrap items-center gap-3 border-b border-border pb-4">
+        <span aria-hidden className="grid size-8 place-items-center rounded-full bg-brand text-sm font-semibold text-primary-foreground">
+          {n}
+        </span>
+        <h2 id={id} className="text-2xl font-semibold">
+          <span className="sr-only">Phase {n}: </span>
+          {title}
+        </h2>
+        {tag ? <span className="rounded-full bg-border px-2.5 py-0.5 text-xs font-medium">{tag}</span> : null}
+      </div>
+      <div className="mt-4 flex flex-col gap-4">{children}</div>
+    </section>
+  );
+}
+
 function Labeled({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <h3 className="text-sm font-medium text-muted-foreground">{label}</h3>
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</h3>
       <div className="mt-1">{children}</div>
     </div>
   );
@@ -71,11 +100,18 @@ export function StudentView() {
   }, [token, attempt]);
 
   return (
-    <div className="mx-auto max-w-3xl px-4">
-      <header className="pt-6 sm:pt-8">
-        <Brand className="h-9" />
+    <div className="min-h-screen">
+      <header className="border-b border-border bg-card">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
+          <Brand className="h-9" />
+          {state.status === "ready" ? (
+            <p className="min-w-0 truncate text-sm text-muted-foreground">
+              {state.data.studentName} · Internship {formatDate(state.data.startDate)} – {formatDate(state.data.endDate)}
+            </p>
+          ) : null}
+        </div>
       </header>
-      <main className="flex min-h-screen flex-col gap-5 py-6 sm:py-8">
+      <main className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-6 sm:py-8">
       {state.status === "loading" ? (
         <p role="status" className="text-muted-foreground">
           Loading your onboarding…
@@ -98,6 +134,7 @@ export function StudentView() {
         <Content d={state.data} />
       )}
       </main>
+      <Footer />
     </div>
   );
 }
@@ -115,21 +152,56 @@ function Content({ d }: { d: StudentViewDto }) {
   const hasPlacement = Boolean(d.project || d.learningGoals || d.studentInfo);
 
   const phases = [
-    { title: "Phase 1 · Preboarding", blocks: [["Your main supervisor", d.supervisorInfo], ["Before you start", d.preboardingInfo]] },
-    { title: "Phase 2 · First day", blocks: [["", d.firstDayInfo]] },
-    { title: "Phase 3 · First week", blocks: [["", d.firstWeekInfo]] },
-    { title: "Phase 4 · During the placement and wrap-up", blocks: [["", d.ongoingInfo]] },
+    { n: 1, title: "Preboarding", tag: "1–2 weeks before start", blocks: [["Your main supervisor", d.supervisorInfo], ["Before you start", d.preboardingInfo]] },
+    { n: 2, title: "First day", tag: "", blocks: [["", d.firstDayInfo]] },
+    { n: 3, title: "First week", tag: "", blocks: [["", d.firstWeekInfo]] },
+    { n: 4, title: "During the internship and wrap-up", tag: "Ongoing", blocks: [["", d.ongoingInfo]] },
   ] as const;
 
   return (
     <>
-      <div className="py-2">
-        <h1 className="text-3xl font-semibold">Welcome, {d.studentName}</h1>
-        <p className="mt-2 text-muted-foreground">
-          {d.companyName ? `${d.companyName} · ` : ""}
-          {formatDate(d.startDate)} – {formatDate(d.endDate)}
+      <section aria-labelledby="welcome" className="rounded-2xl border border-border bg-card p-5 sm:p-7">
+        <h1 id="welcome" className="text-3xl font-semibold sm:text-4xl">Welcome, {d.studentName}</h1>
+        <p className="mt-3 text-muted-foreground">
+          Everything you need for your internship is here. Go through it at your own pace before your first day.
         </p>
-      </div>
+        <ul aria-label="At a glance" className="mt-5 grid gap-3 sm:grid-cols-3">
+          <Tile label="Start">{formatDate(d.startDate)}</Tile>
+          {d.contactName ? <Tile label="Main supervisor">{d.contactName}</Tile> : null}
+          {hasPlace ? (
+            <Tile label="Place">
+              {LOCATION_LABEL[d.locationType]}
+              {d.address ? <span className="mt-0.5 block whitespace-pre-wrap break-words text-sm font-normal text-muted-foreground">{d.address}</span> : null}
+            </Tile>
+          ) : null}
+        </ul>
+      </section>
+
+      {d.checklist.length > 0 ? (
+        <section aria-labelledby="prep" className="rounded-2xl border border-border bg-card p-5 sm:p-7">
+          <h2 id="prep" className="text-lg font-semibold">Your preparation</h2>
+          <div
+            role="progressbar"
+            aria-label="Preparation progress"
+            aria-valuemin={0}
+            aria-valuemax={d.checklist.length}
+            aria-valuenow={done}
+            className="mt-3 h-2.5 overflow-hidden rounded-full bg-border"
+          >
+            <div className="h-full rounded-full bg-success transition-[width] duration-500" style={{ width: `${(done / d.checklist.length) * 100}%` }} />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2 text-xs font-medium">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-success/15 px-2.5 py-1">
+              <span aria-hidden className="size-2 rounded-full bg-success" />
+              {done} done
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-warning/20 px-2.5 py-1">
+              <span aria-hidden className="size-2 rounded-full bg-warning" />
+              {d.checklist.length - done} pending
+            </span>
+          </div>
+        </section>
+      ) : null}
 
       {hasPlacement ? (
         <Section title="Your placement">
@@ -140,11 +212,18 @@ function Content({ d }: { d: StudentViewDto }) {
       ) : null}
 
       {hasCompany ? (
-        <Section title="About the company">
+        <Section title={d.companyName ? `About ${d.companyName}` : "About the company"}>
           {d.companyInfo ? <FreeText>{d.companyInfo}</FreeText> : null}
           {website ? (
             <p>
-              Website: <ExternalLink href={website}>{new URL(website).host}</ExternalLink>
+              <a
+                href={website}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                Visit {new URL(website).host} <span aria-hidden>↗</span>
+              </a>
             </p>
           ) : d.companyWebsite ? (
             <p>Website: {d.companyWebsite}</p>
@@ -155,8 +234,8 @@ function Content({ d }: { d: StudentViewDto }) {
                 {d.resources.map((r, i) => {
                   const href = safeHttpUrl(r.url);
                   return (
-                    <li key={i}>
-                      <span className="mr-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                    <li key={i} className="rounded-xl bg-muted px-4 py-3">
+                      <span className="mr-2 rounded-md border border-border bg-card px-2 py-0.5 text-xs font-semibold uppercase text-muted-foreground">
                         {r.kind === "document" ? "Document" : "Link"}
                       </span>
                       {href ? <ExternalLink href={href}>{r.title}</ExternalLink> : <span className="font-medium">{r.title}</span>}
@@ -180,13 +259,6 @@ function Content({ d }: { d: StudentViewDto }) {
         </Section>
       ) : null}
 
-      {hasPlace ? (
-        <Section title="Place">
-          <p className="font-medium">{LOCATION_LABEL[d.locationType]}</p>
-          {d.address ? <FreeText>{d.address}</FreeText> : null}
-        </Section>
-      ) : null}
-
       {d.schedule ? (
         <Section title="Schedule">
           <FreeText>{d.schedule}</FreeText>
@@ -195,17 +267,17 @@ function Content({ d }: { d: StudentViewDto }) {
 
       {phases.map((p) =>
         p.blocks.some(([, text]) => text) ? (
-          <Section key={p.title} title={p.title}>
+          <PhaseSection key={p.n} n={p.n} title={p.title} tag={p.tag}>
             {p.blocks.map(([label, text]) =>
               text ? (
                 label ? (
                   <Labeled key={label} label={label}><FreeText>{text}</FreeText></Labeled>
                 ) : (
-                  <FreeText key={p.title}>{text}</FreeText>
+                  <FreeText key={p.n}>{text}</FreeText>
                 )
               ) : null,
             )}
-          </Section>
+          </PhaseSection>
         ) : null,
       )}
 

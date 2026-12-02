@@ -1,5 +1,6 @@
 import { Link, Navigate, NavLink, Outlet, Route, Routes } from "react-router";
 import { Brand } from "./components/Brand";
+import { Footer } from "./components/Footer";
 import { AdminStudentDetail } from "./pages/AdminStudentDetail";
 import { AdminStudents } from "./pages/AdminStudents";
 import { AdminTemplate } from "./pages/AdminTemplate";
@@ -18,7 +19,8 @@ function AdminLayout() {
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <Link to="/admin/students" aria-label="Onboardly home" className="flex items-center gap-3">
             <Brand />
-            <span className="hidden border-l border-border pl-3 text-sm font-medium text-muted-foreground sm:inline">
+            <span className="hidden items-center gap-2 border-l border-border pl-3 text-sm font-semibold sm:flex">
+              <img src="/onboardly-logo.svg" alt="" className="size-6" />
               Onboardly
             </span>
           </Link>
@@ -35,6 +37,7 @@ function AdminLayout() {
       <main className="mx-auto max-w-4xl px-4 py-8">
         <Outlet />
       </main>
+      <Footer />
     </div>
   );
 }

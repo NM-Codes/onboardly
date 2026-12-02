@@ -72,7 +72,7 @@ describe("StudentView content", () => {
     renderPage();
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toContain("Maja Lindqvist");
     for (const name of [
-      /about the company/i, /contact/i, /^place$/i, /^schedule$/i, /your placement/i,
+      /^about chas academy$/i, /contact/i, /^schedule$/i, /your placement/i, /your preparation/i,
       /phase 1/i, /phase 2/i, /phase 3/i, /phase 4/i, /your checklist/i, /frequently asked/i, /glossary/i,
     ]) {
       expect(heading(name), String(name)).toBeTruthy();
@@ -85,7 +85,23 @@ describe("StudentView content", () => {
       expect(screen.getAllByText(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).length, text).toBeGreaterThan(0);
     }
     expect(screen.getByText(/hybrid/i)).toBeTruthy();
-    expect(screen.getByText(/12 Jan 2026/)).toBeTruthy();
+    expect(screen.getAllByText(/12 Jan 2026/).length).toBeGreaterThan(0);
+  });
+
+  it("shows the welcome tiles (start, supervisor, place) and a progress summary", async () => {
+    vi.mocked(getStudentView).mockResolvedValue(view());
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    const tiles = screen.getByRole("list", { name: /at a glance/i });
+    expect(within(tiles).getByText("Start")).toBeTruthy();
+    expect(within(tiles).getByText("Main supervisor")).toBeTruthy();
+    expect(within(tiles).getByText("Sam Supervisor")).toBeTruthy();
+    expect(within(tiles).getByText(/hybrid/i)).toBeTruthy();
+    const bar = screen.getByRole("progressbar", { name: /preparation/i });
+    expect(bar.getAttribute("aria-valuenow")).toBe("1");
+    expect(bar.getAttribute("aria-valuemax")).toBe("2");
+    expect(screen.getByText("1 done")).toBeTruthy();
+    expect(screen.getByText("1 pending")).toBeTruthy();
   });
 
   it("shows checklist status as text (Done / Pending), not just color", async () => {
@@ -107,7 +123,7 @@ describe("StudentView content", () => {
     renderPage();
     await screen.findByRole("heading", { level: 1 });
     for (const name of [
-      /about the company/i, /contact/i, /^place$/i, /^schedule$/i, /your placement/i, /phase \d/i,
+      /^about /i, /contact/i, /^schedule$/i, /your placement/i, /your preparation/i, /phase \d/i,
       /your checklist/i, /frequently asked/i, /glossary/i,
     ]) {
       expect(screen.queryByRole("heading", { name }), String(name)).toBeNull();
