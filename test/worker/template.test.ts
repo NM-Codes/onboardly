@@ -4,6 +4,8 @@ import app from "../../src/worker/index";
 import type { TemplateDto } from "../../src/shared/types";
 
 const devEnv = { ...env, ENVIRONMENT: "development", DEV_ACCESS_EMAIL: "handler@example.com" };
+// Explicitly production: must not depend on a local .dev.vars file.
+const prodEnv = { ...env, ENVIRONMENT: "production", DEV_ACCESS_EMAIL: undefined };
 const call = (method: string, body?: unknown, e: object = devEnv) =>
   app.request(
     "/api/admin/template",
@@ -108,7 +110,7 @@ describe("GET/PUT /api/admin/template", () => {
 describe("auth", () => {
   it("all /api/admin/* without JWT → 401 (production env)", async () => {
     for (const [m, p] of [["GET", "/api/admin/template"], ["PUT", "/api/admin/template"], ["GET", "/api/admin/nothing"]]) {
-      const res = await app.request(p!, { method: m }, env);
+      const res = await app.request(p!, { method: m }, prodEnv);
       expect(res.status).toBe(401);
     }
   });

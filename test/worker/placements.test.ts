@@ -5,6 +5,8 @@ import app from "../../src/worker/index";
 import { hashToken } from "../../src/worker/token";
 
 const devEnv = { ...env, ENVIRONMENT: "development", DEV_ACCESS_EMAIL: "handler@example.com" };
+// Explicitly production: must not depend on a local .dev.vars file.
+const prodEnv = { ...env, ENVIRONMENT: "production", DEV_ACCESS_EMAIL: undefined };
 const call = (method: string, path: string, body?: unknown, e: object = devEnv) =>
   app.request(
     `https://onboardly.example.com/api/admin${path}`,
@@ -190,7 +192,7 @@ describe("checklist", () => {
 describe("auth", () => {
   it("placement routes without JWT → 401", async () => {
     for (const [m, p] of [["GET", "/placements"], ["POST", "/placements"], ["DELETE", "/placements/1"], ["POST", "/placements/1/regenerate-link"]]) {
-      expect((await call(m!, p!, undefined, env)).status).toBe(401);
+      expect((await call(m!, p!, undefined, prodEnv)).status).toBe(401);
     }
   });
 });

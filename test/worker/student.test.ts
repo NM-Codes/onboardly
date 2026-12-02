@@ -6,7 +6,8 @@ import { findPlacementByToken } from "../../src/worker/routes/student";
 
 const assets = { fetch: async () => new Response("<!doctype html><title>spa</title>", { headers: { "Content-Type": "text/html" } }) };
 const devEnv = { ...env, ENVIRONMENT: "development", DEV_ACCESS_EMAIL: "handler@example.com", ASSETS: assets };
-const prodEnv = { ...env, ASSETS: assets };
+// Explicitly production: must not depend on a local .dev.vars file.
+const prodEnv = { ...env, ENVIRONMENT: "production", DEV_ACCESS_EMAIL: undefined, ASSETS: assets };
 
 const admin = (method: string, path: string, body?: unknown) =>
   app.request(
