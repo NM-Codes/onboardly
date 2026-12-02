@@ -22,7 +22,7 @@
 - Länk gäller till slutdatum + 7 dagar; ogiltig, avstängd, utgången eller okänd länk ger identiskt neutralt svar.
 - Mallen kopieras vid skapande; malländringar förs inte över till befintliga studenter.
 - Checklistestatus: klar / inte klar + tidpunkt + vem (e-post ur JWT).
-- Schema är ett fritextfält. Gränssnittet är på svenska.
+- Schema är ett fritextfält. Webbappens gränssnitt och all användarsynlig text är på **engelska** (dokumenten är på svenska; UI-strängar i taskarna nedan ska läsas som engelska, t.ex. Klar/Väntar = Done/Pending).
 - Ingen deploy, ingen produktionsmigration och inga commits utan användarens uttryckliga godkännande i stunden. Commit-stegen nedan är kontrollpunkter: fråga först.
 - Slå upp aktuell dokumentation (Context7) för Hono, Wrangler, vitest-pool-workers och Access-JWT innan du skriver kod mot dem.
 
@@ -194,7 +194,7 @@ export type StudentViewDto = Omit<PlacementDto, 'id' | 'studentEmail' | 'linkRev
 
 - [ ] **Step 1:** Test: sidan visar laddningsläge, sedan formulär med mallens värden; fel från API visas i en `role="alert"`; spara skickar `putTemplate` med ändrade värden; man kan lägga till/ta bort checklistepunkter; alla fält har kopplade `<label>`.
 - [ ] **Step 2:** Kör — FAIL.
-- [ ] **Step 3:** Implementera skal (React Router, svensk navigation) och `AdminTemplate` med tillstånden laddar/fel/tomt/sparat; fritextfält som `<textarea>`.
+- [ ] **Step 3:** Implementera skal (React Router, engelsk navigation) och `AdminTemplate` med tillstånden laddar/fel/tomt/sparat; fritextfält som `<textarea>`.
 - [ ] **Step 4:** Kör — PASS; `vite build` lyckas.
 - [ ] **Step 5:** Commit (fråga först): `feat: web shell and template editor`.
 

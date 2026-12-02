@@ -92,7 +92,7 @@ Desktopfirst, men hela appen (student och handläggare) ska fungera på mobil (3
 - **Åtkomstskydd:** Workern verifierar Cloudflare Access-JWT (`Cf-Access-Jwt-Assertion`) på alla handläggarrutter; det räcker inte att förlita sig på sökvägen.
 - **Studentvyn är skrivskyddad** i första versionen.
 - **Dokument** är länkar/text; ingen filuppladdning i första versionen.
-- **Språk:** gränssnittet på svenska.
+- **Språk:** the web app's UI and all user-facing text are in **English** (docs are written in Swedish).
 - **Deploy** sker inte utan användarens uttryckliga godkännande; produktionsmigrationer likaså.
 
 ## Fler avgöranden efter granskning (mina, kan ändras)
