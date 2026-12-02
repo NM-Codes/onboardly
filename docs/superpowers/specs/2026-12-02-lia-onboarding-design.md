@@ -1,6 +1,6 @@
 # LIA Onboarding – designdokument
 
-Datum: 2026-12-02 · Status: utkast efter granskning, väntar på användarens godkännande
+Datum: 2026-12-02 · Status: godkänt; uppdaterat 2026-12-02 efter designsamtal (faser, FAQ, länkar/dokument, responsivitet, Chas Academy som exempel)
 
 ## Syfte (varför)
 
@@ -43,9 +43,28 @@ Kontext: miniprojekt till en LIA-plats (påhittat företag, ingen riktig kund). 
 
 ## Innehåll
 
-**Gemensamt (mall):** företagsinformation, kontaktperson (handläggare), standardplats (remote / hybrid / på plats + adress), standardchecklista för system och licenser, praktiskt första dagen (vägbeskrivning, tider, klädsel, vem man frågar efter, lunch, hur man kommer in i lokalen), förberedelser studenten gör själv (t.ex. installera program, skapa konton), ordlista över förkortningar/interna begrepp, dokument att läsa/signera (t.ex. sekretessavtal; länkar, signering sker utanför appen).
+Studentens sida är uppdelad i fyra faser (efter handläggarens egen modell) plus företagsdel och FAQ.
 
-**Per student:** namn, startdatum och slutdatum, schema (följer handläggarens schema), överenskommet LIA-projekt, studentinformation, ev. avvikande plats, checklistan med status.
+**Gemensamt (mall):**
+- **Om företaget:** namn, beskrivning, länk till företagets webbplats och en lista med **länkar och dokument** (typ länk eller dokument, titel, kort beskrivning, URL) som visas under "Om företaget". Exempelföretag i designen: Chas Academy (chasacademy.se).
+- **Fas 1 Preboarding (1–2 veckor innan start):** huvudhandledare (namn, kontakt, att tid är avsatt), teknik och behörigheter som **checklista med status**, välkomstinformation (starttid, plats, klädkod, lunch, plan för första veckan).
+- **Fas 2 Första dagen:** mottagande och rundtur, uppstartssamtal (studentens lärandemål), förväntningar och ramar (arbetstider, pauser, sjukanmälan, NDA).
+- **Fas 3 Första veckan:** introduktion till verksamheten, skuggning, avgränsat projekt.
+- **Fas 4 Under praktiken och avslut:** veckoavstämningar, nätverkande, utvärdering och intyg.
+- **Plats** (remote / hybrid / på plats + adress), **kontaktperson**, **ordlista**.
+- **Vanliga frågor (FAQ):** lista av fråga och svar som handläggaren redigerar i mallen.
+
+**Per student:** namn, e-post, start- och slutdatum, schema (fritext), överenskommet LIA-projekt, **studentens lärandemål**, studentinformation, ev. avvikande plats, checklistan med status.
+
+Fasernas innehåll är fritext per fas (radbrytningar bevaras), utom checklistan som är strukturerad.
+
+## Status på checklistan
+
+Två lägen: **Klar** (grön) och **Väntar** (gul). Status visas alltid med text och inte bara färg. Röd färg används bara för avstängd länk.
+
+## Responsivitet och design
+
+Desktopfirst, men hela appen (student och handläggare) ska fungera på mobil (390 px), surfplatta (820 px) och dator (1280 px) utan horisontell scroll. Färgpalett: #162a2c, #686867, #5e6c58, #d6e0e2, #f4efe6, #fefcf6 samt grön/gul/röd för status. Figma-filen "Onboardly" (utkast; handläggarvyerna är inte klara där) är designunderlag.
 
 ## Beslut från samtalet
 
@@ -81,7 +100,7 @@ Kontext: miniprojekt till en LIA-plats (påhittat företag, ingen riktig kund). 
 - **Redigera per student:** handläggaren kan lägga till, ta bort och ändra punkter och praktisk info i en enskild students kopia. Malländringar förs **inte** över automatiskt till pågående studenter, och ingen funktion för det ingår.
 - **Ny länk:** handläggaren kan generera en ny länk för en student; den gamla blir ogiltig direkt. Eftersom bara hashen lagras kan en gammal länk aldrig visas igen.
 - **Flera handläggare:** alla som släpps in via Access ser alla studenter. Workern läser e-post ur JWT och sparar vem som bockade av en punkt och när. Kontaktperson är fält i mallen (kan ändras per student), inte kopplad till inloggad användare.
-- **Checklistestatus:** två tillstånd, "klar" / "inte klar", plus tidpunkt och vem som bockade.
+- **Checklistestatus:** två tillstånd, "klar" / "väntar", plus tidpunkt och vem som bockade.
 - **Radering:** handläggaren kan manuellt ta bort en student och all hens data. Ingen automatisk gallring i första versionen.
 
 ## Schema (beslutat av användaren)

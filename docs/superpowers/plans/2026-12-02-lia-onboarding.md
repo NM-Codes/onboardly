@@ -17,6 +17,8 @@
 - Handläggare loggar in via Cloudflare Access; Workern verifierar `Cf-Access-Jwt-Assertion` på alla handläggarrutter.
 - Studenten har ingen inloggning; personlig länk räcker; skrivskyddad vy.
 - Token: 128-bitars slumpvärde, endast hash lagras. Studentsvar: `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`.
+- Fyra faser (Preboarding, Första dagen, Första veckan, Under praktiken och avslut), företagsdel med länkar/dokument och FAQ, enligt specen.
+- Responsiv desktopfirst: ingen horisontell scroll vid 390, 820 och 1280 px. Färgpalett enligt specen, status Klar (grön) / Väntar (gul), alltid med text.
 - Länk gäller till slutdatum + 7 dagar; ogiltig, avstängd, utgången eller okänd länk ger identiskt neutralt svar.
 - Mallen kopieras vid skapande; malländringar förs inte över till befintliga studenter.
 - Checklistestatus: klar / inte klar + tidpunkt + vem (e-post ur JWT).
@@ -27,7 +29,7 @@
 ## Review Focus
 
 - Länk exakt på gränsen (slutdatum + 7 dagar) och dagen efter: sista dagen fungerar, nästa dag ger neutralt fel.
-- Fritext och dokument-URL:er renderas som text; `javascript:`-URL i ett dokument avvisas vid sparande.
+- Fritext, FAQ och resurser renderas som text; `javascript:`-URL i `companyWebsite` eller en resurs avvisas vid sparande.
 - Handläggarrutt utan JWT, med fel `aud` eller utgången JWT ger 401; `DEV_ACCESS_EMAIL` ignoreras när `ENVIRONMENT=production`.
 - Tom mall, mall utan checklistepunkter, student utan checklista och slutdatum före startdatum hanteras utan krasch (tydligt fel för sista).
 - Ny länk gör den gamla ogiltig direkt; borttagen student ger neutralt fel och inga kvarlämnade rader.
@@ -56,15 +58,18 @@ README.md                      Access-setup, lokal körning
 
 ```ts
 export type LocationType = 'remote' | 'hybrid' | 'onsite';
-export interface DocLink { title: string; url: string }          // url måste vara http(s)
+export interface ResourceLink { kind: 'link' | 'document'; title: string; description: string; url: string } // url måste vara http(s)
+export interface FaqItem { question: string; answer: string }
 export interface OnboardingInfo {
-  companyInfo: string; contactName: string; contactEmail: string; contactPhone: string;
+  companyName: string; companyInfo: string; companyWebsite: string; resources: ResourceLink[];
+  contactName: string; contactEmail: string; contactPhone: string;
   locationType: LocationType; address: string; schedule: string;
-  firstDayInfo: string; prepareInfo: string; glossary: string; documents: DocLink[];
+  supervisorInfo: string; preboardingInfo: string; firstDayInfo: string; firstWeekInfo: string; ongoingInfo: string; // fritext per fas
+  glossary: string; faq: FaqItem[];
 }
 export interface TemplateDto extends OnboardingInfo { checklist: { label: string; description: string }[] }
-export interface PlacementInput { studentName: string; studentEmail: string; startDate: string; endDate: string; project: string; studentInfo: string } // datum YYYY-MM-DD
-export interface ChecklistItem { id: number; label: string; description: string; position: number; doneAt: string | null; doneBy: string | null }
+export interface PlacementInput { studentName: string; studentEmail: string; startDate: string; endDate: string; project: string; learningGoals: string; studentInfo: string } // datum YYYY-MM-DD
+export interface ChecklistItem { id: number; label: string; description: string; position: number; doneAt: string | null; doneBy: string | null } // klar = doneAt != null, annars "väntar"
 export interface PlacementDto extends OnboardingInfo, PlacementInput { id: number; linkRevokedAt: string | null; checklist: ChecklistItem[] }
 export type StudentViewDto = Omit<PlacementDto, 'id' | 'studentEmail' | 'linkRevokedAt'> & { checklist: Omit<ChecklistItem, 'doneBy'>[] };
 ```
@@ -103,7 +108,7 @@ export type StudentViewDto = Omit<PlacementDto, 'id' | 'studentEmail' | 'linkRev
 **Files:** Create `migrations/0001_init.sql`, `test/worker/schema.test.ts`; vitest-config applicerar migrationer före tester.
 
 **Interfaces:**
-- Produces tabeller: `template` (singleton, `id=1`, alla `OnboardingInfo`-kolumner, `documents` som JSON-text), `template_checklist_items(id, label, description, position)`, `placements` (`OnboardingInfo`-kolumner + `PlacementInput`-kolumner + `token_hash TEXT UNIQUE NOT NULL`, `link_revoked_at`, `created_at`), `checklist_items(id, placement_id REFERENCES placements ON DELETE CASCADE, label, description, position, done_at, done_by)`.
+- Produces tabeller: `template` (singleton, `id=1`, alla `OnboardingInfo`-kolumner, `resources` och `faq` som JSON-text), `template_checklist_items(id, label, description, position)`, `placements` (`OnboardingInfo`-kolumner + `PlacementInput`-kolumner + `token_hash TEXT UNIQUE NOT NULL`, `link_revoked_at`, `created_at`), `checklist_items(id, placement_id REFERENCES placements ON DELETE CASCADE, label, description, position, done_at, done_by)`.
 
 - [ ] **Step 1:** Test: efter migration finns raden `template` med `id=1`; att ta bort en placering raderar dess `checklist_items`; två placeringar med samma `token_hash` ger fel.
 - [ ] **Step 2:** Kör testet — förväntat: FAIL.
@@ -144,9 +149,9 @@ export type StudentViewDto = Omit<PlacementDto, 'id' | 'studentEmail' | 'linkRev
 
 **Interfaces:**
 - Consumes: `requireAccess`.
-- Produces: `getTemplate(db: D1Database): Promise<TemplateDto>`, `saveTemplate(db: D1Database, t: TemplateDto): Promise<TemplateDto>` (ersätter checklistepunkter i en `db.batch`); `validateOnboardingInfo(x: unknown): OnboardingInfo | string` (felmeddelande) som avvisar dokument-URL:er som inte är `http:`/`https:`.
+- Produces: `getTemplate(db: D1Database): Promise<TemplateDto>`, `saveTemplate(db: D1Database, t: TemplateDto): Promise<TemplateDto>` (ersätter checklistepunkter i en `db.batch`); `validateOnboardingInfo(x: unknown): OnboardingInfo | string` (felmeddelande) som avvisar `companyWebsite` och resurs-URL:er som inte är `http:`/`https:`.
 
-- [ ] **Step 1:** Tester: `GET` på ny databas ger tom mall med `[]`; `PUT` sparar och `GET` returnerar samma, med checklistans ordning bevarad; `PUT` med `javascript:alert(1)` som dokument-URL → 400; alla `/api/admin/*` utan JWT → 401.
+- [ ] **Step 1:** Tester: `GET` på ny databas ger tom mall med `[]`; `PUT` sparar och `GET` returnerar samma, med checklistans ordning bevarad; `PUT` med `javascript:alert(1)` som resurs-URL eller `companyWebsite` → 400; FAQ och resurser sparas i ordning; alla `/api/admin/*` utan JWT → 401.
 - [ ] **Step 2:** Kör — FAIL.
 - [ ] **Step 3:** Implementera funktionerna och rutterna; montera admin-routern bakom `requireAccess` i `index.ts`.
 - [ ] **Step 4:** Kör — PASS.
@@ -213,7 +218,7 @@ export type StudentViewDto = Omit<PlacementDto, 'id' | 'studentEmail' | 'linkRev
 **Interfaces:**
 - Consumes: `GET /api/student/:token` → `StudentViewDto`.
 
-- [ ] **Step 1:** Tester: visar alla sektioner (företag, kontakt, plats, schema, projekt, praktiskt första dagen, förberedelser, ordlista, dokument, checklista med klar/inte klar som text och inte bara färg); `404` visar neutralt "Länken fungerar inte. Kontakta din handläggare."; fritext med `<script>`-tecken visas som text; dokumentlänkar öppnas med `rel="noopener noreferrer"`; tomma sektioner döljs.
+- [ ] **Step 1:** Tester: visar alla sektioner (Om företaget med webbplatslänk och resurslista, kontakt, plats, schema, projekt, lärandemål, de fyra faserna, checklista med Klar/Väntar som text och inte bara färg, FAQ, ordlista); `404` visar neutralt "Länken fungerar inte. Kontakta din handläggare."; fritext med `<script>`-tecken visas som text; resurs- och webbplatslänkar öppnas med `target="_blank"` och `rel="noopener noreferrer"`; FAQ-frågor går att fälla ut med tangentbord (knapp med `aria-expanded`); tomma sektioner döljs.
 - [ ] **Step 2:** Kör — FAIL.
 - [ ] **Step 3:** Implementera responsiv, mobilförst vy med semantiska rubriker; fritext med `white-space: pre-wrap`.
 - [ ] **Step 4:** Kör — PASS.
@@ -223,7 +228,7 @@ export type StudentViewDto = Omit<PlacementDto, 'id' | 'studentEmail' | 'linkRev
 
 **Files:** Create `e2e/student.spec.ts`, `playwright.config.ts`, `README.md`
 
-- [ ] **Step 1:** Playwright-test mot `wrangler dev` (lokal D1, `DEV_ACCESS_EMAIL` via `.dev.vars`): skapa mall → skapa student → kopiera länk → öppna länken i nytt, rent webbläsarkontext → se sektionerna → bocka av en punkt som handläggare → ladda om som student och se den klar; "Ny länk" gör gamla länken till neutralt felmeddelande; kontrollera inga allvarliga a11y-fel med axe på studentvyn.
+- [ ] **Step 1:** Responsivitet: studentvyn och handläggarvyerna har ingen horisontell scroll vid viewport 390, 820 och 1280 px. Playwright-test mot `wrangler dev` (lokal D1, `DEV_ACCESS_EMAIL` via `.dev.vars`): skapa mall → skapa student → kopiera länk → öppna länken i nytt, rent webbläsarkontext → se sektionerna → bocka av en punkt som handläggare → ladda om som student och se den klar; "Ny länk" gör gamla länken till neutralt felmeddelande; kontrollera inga allvarliga a11y-fel med axe på studentvyn.
 - [ ] **Step 2:** Kör — förväntat: PASS.
 - [ ] **Step 3:** Skriv `README.md`: lokal körning, `.dev.vars.example`, och Access-uppsättning (skapa Access-applikation för `/admin/*` och `/api/admin/*`, tillåtna e-postadresser, kopiera `aud` och team-domän till `wrangler.jsonc`-variablerna). Notera att deploy och produktionsmigrering inte är gjort.
 - [ ] **Step 4:** Kör `npx vitest run`, `npx tsc --noEmit`, lint, `npx playwright test` och `vite build`. Rapportera exakt vad som kördes och vad som inte kunde köras.
