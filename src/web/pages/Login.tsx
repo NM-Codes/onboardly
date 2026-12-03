@@ -7,7 +7,7 @@ import { Footer } from "../components/Footer";
 import { Logos } from "../components/Logos";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
 
-export const DEMO_TIP = "Tip: open a student's view to see what interns see.";
+const DEMO_TIP = "Tip: in the demo, press See the student view to see what interns see.";
 
 const MESSAGES: Record<string, string> = {
   invalid_login: "Wrong username or password.",

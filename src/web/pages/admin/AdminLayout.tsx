@@ -1,13 +1,15 @@
+import type { PlacementDto } from "@shared/types";
+import { ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { type SessionWorkspace, getMe, logout } from "../../api";
 import { Footer } from "../../components/Footer";
+import { useOpenStudentView } from "../../components/OpenStudentView";
 import { SkipLink } from "../../components/SkipLink";
 import { hoursLeft } from "../../lib/auth";
-import { DEMO_TIP } from "../Login";
 import { AddStudentDialog } from "./AddStudentDialog";
 import { AdminNav } from "./AdminNav";
-import { StudentsProvider } from "./studentsContext";
+import { StudentsProvider, useStudents } from "./studentsContext";
 
 /** What the admin layout tells the pages below it. */
 export interface AdminOutletContext {
@@ -127,7 +129,23 @@ export function AdminLayout() {
   );
 }
 
-/** Tells a demo visitor that the workspace is temporary and how long it has left. */
+/**
+ * The student the demo banner shows: one halfway through (done and locked steps side by side), otherwise one who has
+ * started, otherwise anyone. null when the visitor has deleted every student.
+ */
+export function pickPreviewStudent(students: PlacementDto[]): PlacementDto | null {
+  return (
+    students.find((s) => s.stepsDone > 0 && s.stepsDone < s.stepsTotal) ??
+    students.find((s) => s.stepsDone > 0) ??
+    students[0] ??
+    null
+  );
+}
+
+const bannerButton =
+  "inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-foreground aria-disabled:opacity-60";
+
+/** Tells a demo visitor that the workspace is temporary and gives a one-click glimpse of the student view. */
 function DemoBanner({ expiresAt, onLogOut, loggingOut }: { expiresAt: string; onLogOut: () => void; loggingOut: boolean }) {
   // Re-render now and then so the hours count down while the page stays open.
   const [now, setNow] = useState(() => Date.now());
@@ -136,21 +154,41 @@ function DemoBanner({ expiresAt, onLogOut, loggingOut }: { expiresAt: string; on
     return () => clearInterval(t);
   }, []);
 
+  const { students, refresh } = useStudents();
+  const student = students ? pickPreviewStudent(students) : null;
+  // The student's link changed on the server, so the lists fetch it again.
+  const { open, busy, error, blockedLink } = useOpenStudentView(refresh);
+
   return (
     <aside aria-label="Demo workspace" className="bg-primary text-primary-foreground">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 text-sm">
-        <p>
-          <span className="font-semibold">Demo workspace · deleted in {hoursLeft(expiresAt, now)} h</span>
-          <span className="text-primary-foreground/85"> · {DEMO_TIP}</span>
-        </p>
-        <button
-          type="button"
-          onClick={() => onLogOut()}
-          aria-disabled={loggingOut || undefined}
-          className="inline-flex min-h-11 items-center rounded-full px-3 font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-foreground aria-disabled:opacity-60"
-        >
-          Log out
-        </button>
+        <p className="font-semibold">Demo workspace · deleted in {hoursLeft(expiresAt, now)} h</p>
+        <div className="flex flex-wrap items-center gap-x-1">
+          {student ? (
+            <button type="button" onClick={() => void open(student.id)} aria-disabled={busy || undefined} className={bannerButton}>
+              <ExternalLink aria-hidden="true" className="size-4" />
+              See the student view
+              <span className="sr-only"> ({student.studentName}, opens in a new tab)</span>
+            </button>
+          ) : null}
+          <button type="button" onClick={() => onLogOut()} aria-disabled={loggingOut || undefined} className={bannerButton}>
+            Log out
+          </button>
+        </div>
+        {error ? (
+          <p role="alert" className="w-full">
+            {error}
+          </p>
+        ) : null}
+        {blockedLink ? (
+          <p role="status" className="w-full">
+            Your browser blocked the new tab –{" "}
+            <a href={blockedLink} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">
+              open the student view<span className="sr-only"> (opens in a new tab)</span>
+            </a>
+            .
+          </p>
+        ) : null}
       </div>
     </aside>
   );

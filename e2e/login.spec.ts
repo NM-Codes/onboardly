@@ -107,5 +107,10 @@ test.describe("demo workspace", () => {
     await page.getByText("Maja Berg").first().click();
     const [student] = await Promise.all([context.waitForEvent("page"), page.getByRole("button", { name: "Open student view" }).first().click()]);
     await expect(student.getByText("Welcome, Maja!")).toBeVisible();
+
+    // The banner's one-click glimpse opens the student who is halfway through (same demo: the demo cap is tight).
+    const banner = page.getByRole("complementary", { name: "Demo workspace" });
+    const [omar] = await Promise.all([context.waitForEvent("page"), banner.getByRole("button", { name: /See the student view/ }).click()]);
+    await expect(omar.getByText("Welcome, Omar!")).toBeVisible();
   });
 });

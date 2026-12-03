@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { pickPreviewStudent } from "./AdminLayout";
 import { pathname, placement, progress, renderAdmin, template } from "./test-fixtures";
 
 vi.mock("../../api", async (orig) => ({
@@ -12,6 +13,7 @@ vi.mock("../../api", async (orig) => ({
   getOnboardingProgress: vi.fn(),
   getMe: vi.fn(),
   logout: vi.fn(),
+  previewLink: vi.fn(),
 }));
 import * as api from "../../api";
 
@@ -250,13 +252,66 @@ describe("Add student dialog", () => {
 });
 
 describe("Session: demo banner and Log out", () => {
-  it("a demo workspace shows the banner with the hours left (rounded up) and the tip", async () => {
+  it("a demo workspace shows the banner with the hours left (rounded up) and the student view button", async () => {
     vi.mocked(api.getMe).mockResolvedValue({ workspace: { kind: "demo", name: "Demo", expiresAt: inHours(5.2) } });
     renderAdmin("/admin/students");
     const banner = await screen.findByRole("complementary", { name: "Demo workspace" });
     expect(within(banner).getByText("Demo workspace · deleted in 6 h")).toBeTruthy();
-    expect(within(banner).getByText(/open a student's view to see what interns see/)).toBeTruthy();
+    const view = await within(banner).findByRole("button", { name: /See the student view/ });
+    expect(view.textContent).toBe("See the student view (Maja Lindqvist, opens in a new tab)");
     expect(within(banner).getByRole("button", { name: "Log out" })).toBeTruthy();
+  });
+
+  it("See the student view opens a fresh link for that student in a new tab", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getMe).mockResolvedValue({ workspace: { kind: "demo", name: "Demo", expiresAt: inHours(3) } });
+    const link = `${window.location.origin}/s/abc`;
+    vi.mocked(api.previewLink).mockResolvedValue({ link });
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    renderAdmin("/admin/students");
+    const banner = await screen.findByRole("complementary", { name: "Demo workspace" });
+    await user.click(await within(banner).findByRole("button", { name: /See the student view/ }));
+    await waitFor(() => expect(tab.location.href).toBe(link));
+    expect(openSpy).toHaveBeenCalledWith("", "_blank");
+    expect(api.previewLink).toHaveBeenCalledWith(1);
+    expect(tab.opener).toBeNull();
+    openSpy.mockRestore();
+  });
+
+  it("a blocked tab shows the link in the banner instead", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getMe).mockResolvedValue({ workspace: { kind: "demo", name: "Demo", expiresAt: inHours(3) } });
+    const link = `${window.location.origin}/s/abc`;
+    vi.mocked(api.previewLink).mockResolvedValue({ link });
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
+    renderAdmin("/admin/students");
+    const banner = await screen.findByRole("complementary", { name: "Demo workspace" });
+    await user.click(await within(banner).findByRole("button", { name: /See the student view/ }));
+    const status = await within(banner).findByRole("status");
+    expect(status.textContent).toMatch(/blocked the new tab/);
+    expect(within(status).getByRole("link", { name: /open the student view/ }).getAttribute("href")).toBe(link);
+    openSpy.mockRestore();
+  });
+
+  it("with no students left the banner has no student view button", async () => {
+    vi.mocked(api.getMe).mockResolvedValue({ workspace: { kind: "demo", name: "Demo", expiresAt: inHours(3) } });
+    vi.mocked(api.listPlacements).mockResolvedValue([]);
+    renderAdmin("/admin/students");
+    const banner = await screen.findByRole("complementary", { name: "Demo workspace" });
+    await waitFor(() => expect(api.listPlacements).toHaveBeenCalled());
+    await screen.findByRole("heading", { level: 1, name: "Students" });
+    expect(within(banner).queryByRole("button", { name: /See the student view/ })).toBeNull();
+  });
+
+  it("pickPreviewStudent prefers a student halfway through, then one who started, then anyone", () => {
+    const done = placement({ id: 1, stepsDone: 8, stepsTotal: 8 });
+    const half = placement({ id: 2, stepsDone: 3, stepsTotal: 8 });
+    const fresh = placement({ id: 3, stepsDone: 0, stepsTotal: 8 });
+    expect(pickPreviewStudent([done, half, fresh])?.id).toBe(2);
+    expect(pickPreviewStudent([fresh, done])?.id).toBe(1);
+    expect(pickPreviewStudent([fresh])?.id).toBe(3);
+    expect(pickPreviewStudent([])).toBeNull();
   });
 
   it("the last hour still says 1 h", async () => {

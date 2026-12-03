@@ -37,7 +37,7 @@ describe("Login page", () => {
     expect(password.getAttribute("type")).toBe("password");
     expect(screen.getByRole("button", { name: "Try the demo" })).toBeTruthy();
     expect(screen.getByText("Your own demo workspace, deleted after 24 hours.")).toBeTruthy();
-    expect(screen.getByText("Tip: open a student's view to see what interns see.")).toBeTruthy();
+    expect(screen.getByText("Tip: in the demo, press See the student view to see what interns see.")).toBeTruthy();
     expect(screen.getByAltText("Chas Academy")).toBeTruthy();
     expect(document.title).toBe("Log in – Onboardly");
     expect(screen.queryByText("Your session has ended.")).toBeNull();
