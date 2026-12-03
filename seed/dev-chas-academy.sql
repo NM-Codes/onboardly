@@ -284,9 +284,3 @@ SET onboarding = '{
     ]
   }'
 WHERE workspace_id = 1;
-
--- LOCAL DEVELOPMENT ONLY – never run against production.
--- Development account: username `dev`, password `dev` (hash precomputed with scripts/create-user.mjs).
--- Attached to workspace 1. Re-running the seed keeps the existing row.
-INSERT OR IGNORE INTO users (username, password_hash, workspace_id)
-VALUES ('dev', 'pbkdf2-sha256$100000$iP07okBV3x2OoNDIKCFeCw$LSg19z9bJQFNgw3mqWx9CzmGgrgGtmUD1Z6ZlpSJEIc', 1);

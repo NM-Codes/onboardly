@@ -18,9 +18,7 @@ describe("scripts/create-user.mjs", () => {
     expect(upsertSql("nm", "h")).toContain("ON CONFLICT(username) DO UPDATE SET password_hash = excluded.password_hash");
   });
 
-  it("the dev seed account hash verifies the password 'dev'", async () => {
-    const m = seedSql.match(/VALUES \('dev', '([^']+)', 1\)/);
-    expect(m?.[1]).toBeTruthy();
-    expect(await verifyPassword("dev", m![1]!)).toBe(true);
+  it("the seed creates no accounts (accounts are made with user:create)", () => {
+    expect(seedSql).not.toMatch(/INSERT[^;]*INTO\s+users/i);
   });
 });
