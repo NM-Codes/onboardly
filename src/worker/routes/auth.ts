@@ -80,10 +80,15 @@ auth.post("/demo", async (c) => {
   const now = new Date();
   const ip = clientIp(c.req.raw);
 
-  // Count this start BEFORE checking, so parallel requests each see their own row.
+  // Count this start BEFORE checking, so parallel requests each see their own row. A refused start removes its row
+  // again: no demo was made, and retrying must not push the end of the wait further out.
   await recordDemoStart(db, ip, now);
-  if ((await demoStartsFromIp(db, ip, now)) > DEMO_MAX_PER_IP) return c.json({ error: "demo_rate_limited" }, 429);
-  if ((await activeDemoCount(db, now)) >= DEMO_MAX_ACTIVE) return c.json({ error: "demo_busy" }, 503);
+  const refuse = async (error: "demo_rate_limited" | "demo_busy", status: 429 | 503) => {
+    await forgetAttempt(db, [`demo:${ip}`], now);
+    return c.json({ error }, status);
+  };
+  if ((await demoStartsFromIp(db, ip, now)) > DEMO_MAX_PER_IP) return refuse("demo_rate_limited", 429);
+  if ((await activeDemoCount(db, now)) >= DEMO_MAX_ACTIVE) return refuse("demo_busy", 503);
 
   const expiresAt = new Date(now.getTime() + DEMO_TTL_MS);
   let workspaceId: number | undefined;

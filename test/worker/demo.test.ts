@@ -196,6 +196,14 @@ describe("POST /api/auth/demo", () => {
     expect((await startDemo(freshIp())).status).toBe(200);
   });
 
+  it("a refused start is not counted, so retrying does not push the wait further out", async () => {
+    const ip = freshIp();
+    for (let i = 0; i < 5; i++) expect((await startDemo(ip)).status).toBe(200);
+    for (let i = 0; i < 3; i++) expect((await startDemo(ip)).status).toBe(429);
+    const rows = await db.prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE key = ?").bind(`demo:${ip}`).first<{ n: number }>();
+    expect(rows!.n).toBe(5);
+  });
+
   it("an old start (over an hour ago) does not count", async () => {
     const ip = freshIp();
     const old = new Date(Date.now() - 61 * 60 * 1000).toISOString();
