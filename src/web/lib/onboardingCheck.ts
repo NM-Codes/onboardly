@@ -26,6 +26,36 @@ export const fieldId = (itemId: string, field: string) => `ob-${itemId}-${field}
 export const stepName = (ci: number, si: number) => `step ${ci + 1}.${si + 1}`;
 export const questionName = (ci: number, si: number, qi: number) => `question ${qi + 1} in ${stepName(ci, si)}`;
 
+/**
+ * Which step a field (see fieldId()) is in: the step id, null for a field outside the steps (a category's title
+ * or "Add step", "Add category"), undefined when no item in the document has it. Used to open the right step.
+ */
+export function stepOfField(content: OnboardingContent, id: string): string | null | undefined {
+  const owns = (itemId: string) => id.startsWith(`ob-${itemId}-`) && /^[a-z]+$/.test(id.slice(`ob-${itemId}-`.length));
+  if (owns("categories")) return null;
+  for (const cat of content.categories) {
+    if (owns(cat.id)) return null;
+    for (const step of cat.steps) {
+      const ids = [step.id, ...step.questions.flatMap((q) => [q.id, ...questionRowIds(q)])];
+      if (ids.some(owns)) return step.id;
+    }
+  }
+  return undefined;
+}
+
+function questionRowIds(q: Question): string[] {
+  switch (q.type) {
+    case "choice":
+      return q.options.map((o) => o.id);
+    case "match":
+      return q.pairs.map((p) => p.id);
+    case "order":
+      return q.items.map((i) => i.id);
+    default:
+      return [];
+  }
+}
+
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** All problems in document order; an empty list means the content can be sent. */

@@ -16,10 +16,11 @@ type StepStatus = "completed" | "byHandler" | "inProgress" | "notStarted";
 
 /**
  * The handler's view of one student's guided onboarding: status per step, the result of every question,
- * free-text answers and notes (always as text, never HTML), and "Let them continue" for a step that is not done.
+ * free-text answers (always as text, never HTML), and "Let them continue" for a step that is not done.
  * Steps come from the live template, so steps the student has not reached are listed too.
+ * `onChanged` runs after a step was completed here, so the page around it can refresh its counts.
  */
-export function OnboardingProgress({ placementId }: { placementId: number }) {
+export function OnboardingProgress({ placementId, onChanged }: { placementId: number; onChanged?: () => void }) {
   const [data, setData] = useState<Data | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyStep, setBusyStep] = useState<string | null>(null);
@@ -105,6 +106,7 @@ export function OnboardingProgress({ placementId }: { placementId: number }) {
       focusStep.current = stepId;
       setData((d) => d && { ...d, progress: fresh });
       setAnnounce(`“${title}” is marked as done. The student can continue.`);
+      onChanged?.();
     } catch (e) {
       setActionError(errorMessage(e));
     } finally {
@@ -116,8 +118,8 @@ export function OnboardingProgress({ placementId }: { placementId: number }) {
     return (
       <p className="text-muted-foreground">
         There are no onboarding steps yet.{" "}
-        <Link to="/admin/template" className="underline underline-offset-4">
-          Add them in the template
+        <Link to="/admin/onboarding" className="underline underline-offset-4">
+          Add them under Onboarding
         </Link>
         .
       </p>
@@ -145,15 +147,6 @@ export function OnboardingProgress({ placementId }: { placementId: number }) {
           {actionError}
         </p>
       ) : null}
-
-      <div className="rounded-xl border border-border bg-background p-4">
-        <h3 className="text-sm font-semibold">Student's notes</h3>
-        {progress.notes.trim() ? (
-          <p className="mt-1 whitespace-pre-wrap break-words leading-7">{progress.notes}</p>
-        ) : (
-          <p className="mt-1 text-sm text-muted-foreground">No notes yet.</p>
-        )}
-      </div>
 
       {onboarding.categories.map((cat) =>
         cat.steps.length === 0 ? null : (

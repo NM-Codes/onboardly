@@ -96,15 +96,15 @@ describe("OnboardingProgress", () => {
     expect(screen.queryByText("The student has not started yet.")).toBeNull();
   });
 
-  it("renders free-text answers and notes as text, never as HTML", async () => {
+  it("renders free-text answers as text, never as HTML, and leaves the notes to the Notes tab", async () => {
     const evil = '<script>alert(1)</script><img src=x onerror="alert(2)">';
     vi.mocked(getOnboardingProgress).mockResolvedValue(progress({
       notes: `Notes ${evil}`,
       answers: [row({ questionId: "q7t1", type: "text", prompt: "What do you hope to learn?", firstTryCorrect: null, answer: { text: evil } })],
     }));
     const { container } = render(<OnboardingProgress placementId={7} />);
-    expect(await screen.findByText(`Notes ${evil}`)).toBeTruthy();
-    expect(screen.getByText(evil)).toBeTruthy();
+    expect(await screen.findByText(evil)).toBeTruthy();
+    expect(screen.queryByText(`Notes ${evil}`)).toBeNull();
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector("img")).toBeNull();
   });
@@ -115,7 +115,8 @@ describe("OnboardingProgress", () => {
       .mockResolvedValueOnce(progress({ answers: [row({ correct: false, firstTryCorrect: false, attempts: 3, triesUsedUp: true })] }))
       .mockResolvedValueOnce(progress({ completedStepIds: ["w81m"], byHandlerStepIds: ["w81m"] }));
     vi.mocked(completeStepForStudent).mockResolvedValue();
-    render(<OnboardingProgress placementId={7} />);
+    const onChanged = vi.fn();
+    render(<OnboardingProgress placementId={7} onChanged={onChanged} />);
 
     await user.click(await screen.findByRole("button", { name: "Let them continue: Welcome" }));
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Yes, let them continue" }));
@@ -127,6 +128,8 @@ describe("OnboardingProgress", () => {
     // focus is not lost when the button disappears
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Welcome" }));
     expect(screen.getByText(/Welcome.*marked as done/i)).toBeTruthy();
+    // the page around it can refresh its own counts
+    expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
   it("asks for confirmation before Let them continue; Cancel does nothing and returns focus", async () => {
@@ -171,6 +174,6 @@ describe("OnboardingProgress", () => {
     vi.mocked(getOnboardingProgress).mockResolvedValue(progress());
     render(<MemoryRouter><OnboardingProgress placementId={7} /></MemoryRouter>);
     expect(await screen.findByText(/no onboarding steps yet/i)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /add them in the template/i }).getAttribute("href")).toBe("/admin/template");
+    expect(screen.getByRole("link", { name: /add them under onboarding/i }).getAttribute("href")).toBe("/admin/onboarding");
   });
 });

@@ -1,6 +1,6 @@
 import type { OnboardingContent, Question } from "@shared/types";
 import { describe, expect, it } from "vitest";
-import { checkOnboarding, fieldId } from "./onboardingCheck";
+import { checkOnboarding, fieldId, stepOfField } from "./onboardingCheck";
 
 const doc = (questions: Question[], over: { title?: string; stepTitle?: string } = {}): OnboardingContent => ({
   categories: [{ id: "c7k2", title: over.title ?? "Start", steps: [{ id: "s9x1", title: over.stepTitle ?? "Welcome", body: "", questions }] }],
@@ -63,5 +63,20 @@ describe("checkOnboarding", () => {
     const dup = doc([choice({ id: "s9x1" })]);
     expect(checkOnboarding(dup).some((p) => /id/i.test(p.message))).toBe(true);
     expect(checkOnboarding(doc([choice({ id: "_bad" })])).some((p) => /id/i.test(p.message))).toBe(true);
+  });
+});
+
+describe("stepOfField", () => {
+  const d = doc([choice(), { id: "q2r6", type: "match", prompt: "Pair", explanation: "", pairs: [{ id: "p5z1", left: "a", right: "1", rightId: "r0w2" }] }]);
+  it("finds the step a field belongs to, also for options and pairs", () => {
+    expect(stepOfField(d, fieldId("s9x1", "title"))).toBe("s9x1");
+    expect(stepOfField(d, fieldId("q4m8", "correct"))).toBe("s9x1");
+    expect(stepOfField(d, fieldId("o8b2", "text"))).toBe("s9x1");
+    expect(stepOfField(d, fieldId("p5z1", "right"))).toBe("s9x1");
+  });
+  it("returns null for category fields and undefined for unknown ones", () => {
+    expect(stepOfField(d, fieldId("c7k2", "title"))).toBeNull();
+    expect(stepOfField(d, fieldId("categories", "add"))).toBeNull();
+    expect(stepOfField(d, "ob-nope-title")).toBeUndefined();
   });
 });

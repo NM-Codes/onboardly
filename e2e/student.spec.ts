@@ -65,49 +65,78 @@ async function expectNoSeriousViolations(page: Page, label: string) {
 
 const stepsNav = (page: Page) => page.getByRole("navigation", { name: "Onboarding steps" });
 
+const mainNav = (page: Page) => page.getByRole("navigation", { name: "Main" });
+
+/** Creates a student through the "Add student" dialog and opens the student; returns the one-time link and the id. */
 async function createStudent(page: Page, name: string, email: string) {
   await page.goto("/admin/students");
-  await page.getByLabel("Student name").fill(name);
-  await page.getByLabel("Student email").fill(email);
-  await page.getByLabel("Start date").fill("2026-12-01");
-  await page.getByLabel("End date").fill("2099-03-20");
-  await page.getByLabel("Internship project").fill("Build a small web app.");
-  await page.getByRole("button", { name: "Create student" }).click();
-  const panel = page.getByRole("region", { name: new RegExp(`link for ${name}`, "i") });
+  await mainNav(page).getByRole("button", { name: "Add student" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add student" });
+  await dialog.getByLabel("Student name").fill(name);
+  await dialog.getByLabel("Student email").fill(email);
+  await dialog.getByLabel("Start date").fill("2026-12-01");
+  await dialog.getByLabel("End date").fill("2099-03-20");
+  await dialog.getByLabel("Internship project").fill("Build a small web app.");
+  await dialog.getByRole("button", { name: "Create student" }).click();
+  const panel = dialog.getByRole("region", { name: new RegExp(`link for ${name}`, "i") });
   await expect(panel.getByText(/will not be shown again/i)).toBeVisible();
   const link = (await panel.locator("p.font-mono").innerText()).trim();
   expect(link).toMatch(/\/s\/[A-Za-z0-9_-]{22}$/);
-  await page.getByRole("link", { name, exact: true }).click();
-  await expect(page).toHaveURL(/\/admin\/students\/\d+$/);
-  const id = new URL(page.url()).pathname.split("/").pop()!;
+  await dialog.getByRole("link", { name: "Open student" }).click();
+  await expect(page).toHaveURL(/\/admin\/students\/\d+\/overview$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const id = new URL(page.url()).pathname.split("/")[3]!;
   return { link, id };
 }
 
 test.describe.serial("guided onboarding: handler writes it, student goes through it", () => {
-  test("handler writes the template with one category and two steps", async ({ page }) => {
+  test("handler fills in the company tabs and saves them together", async ({ page }) => {
     await page.goto("/admin/template");
+    await expect(page).toHaveURL(/\/admin\/company\/company$/);
     await expect(page.getByRole("banner").getByRole("img", { name: "Chas Academy" })).toBeVisible();
+    await expect(mainNav(page).getByRole("link", { name: "Company" })).toHaveAttribute("aria-current", "page");
+    const tabs = page.getByRole("navigation", { name: "Company sections" });
     await page.getByLabel("Company name").fill("Chas Academy");
     await page.getByLabel("About the company").fill("Example company for development.");
     await page.getByLabel("Company website").fill("https://chasacademy.se");
+
+    await tabs.getByRole("link", { name: "Contact & place" }).click();
+    await expect(page).toHaveURL(/\/admin\/company\/contact$/);
     await page.getByLabel("Contact name").fill("Sample Supervisor");
 
+    await tabs.getByRole("link", { name: "Checklist" }).click();
     await page.getByRole("button", { name: "Add checklist item" }).click();
     await page.getByLabel("Checklist item 1 label").fill("Sign the NDA");
     await page.getByRole("button", { name: "Add checklist item" }).click();
     await page.getByLabel("Checklist item 2 label").fill("Get access to the systems");
 
+    await tabs.getByRole("link", { name: "FAQ & glossary" }).click();
     await page.getByRole("button", { name: "Add FAQ entry" }).click();
     await page.getByLabel("FAQ 1 question").fill("What is the dress code?");
     await page.getByLabel("FAQ 1 answer").fill("Casual.");
 
-    // Onboarding steps
+    await expect(page.getByText("Unsaved changes")).toBeVisible();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Changes saved.")).toBeVisible();
+
+    await page.goto("/admin/company/company");
+    await expect(page.getByLabel("Company name")).toHaveValue("Chas Academy");
+    await page.goto("/admin/company/contact");
+    await expect(page.getByLabel("Contact name")).toHaveValue("Sample Supervisor");
+  });
+
+  test("handler writes the onboarding: one category and two steps, one step at a time", async ({ page }) => {
+    await page.goto("/admin/onboarding");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Onboarding");
     const label = (name: string) => page.getByLabel(name, { exact: true });
+    const list = page.getByRole("navigation", { name: "Categories and steps" });
     await page.getByRole("button", { name: "Add category" }).click();
     await expect(label("Category 1 title")).toBeFocused();
     await label("Category 1 title").fill(CATEGORY);
 
     await page.getByRole("button", { name: "Add step to category 1" }).click();
+    await expect(page).toHaveURL(/\/admin\/onboarding\/[A-Za-z0-9_-]+$/);
+    await expect(label("Step 1.1 title")).toBeFocused();
     await label("Step 1.1 title").fill(STEP1.title);
     await label("Step 1.1 text").fill(STEP1.body);
     await page.getByRole("button", { name: "Add multiple choice question to step 1.1" }).click();
@@ -119,6 +148,9 @@ test.describe.serial("guided onboarding: handler writes it, student goes through
     await label(`Explanation for ${q1}`).fill(CHOICE.explanation);
 
     await page.getByRole("button", { name: "Add step to category 1" }).click();
+    await expect(label("Step 1.2 title")).toBeFocused();
+    // only the open step is shown
+    await expect(label("Step 1.1 title")).toHaveCount(0);
     await label("Step 1.2 title").fill(STEP2.title);
     await label("Step 1.2 text").fill(STEP2.body);
     await page.getByRole("button", { name: "Add free text question to step 1.2" }).click();
@@ -128,43 +160,59 @@ test.describe.serial("guided onboarding: handler writes it, student goes through
     await label("Question 2 in step 1.2").fill(ORDER.prompt);
     for (const [i, text] of ORDER.items.entries()) await label(`Item ${i + 1} of ${q2}`).fill(text);
 
-    await page.getByRole("button", { name: "Save template" }).click();
-    await expect(page.getByText("Template saved.")).toBeVisible();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Changes saved.")).toBeVisible();
 
     await page.reload();
-    await expect(page.getByLabel("Company name")).toHaveValue("Chas Academy");
     await expect(label("Step 1.2 title")).toHaveValue(STEP2.title);
-    await expect(label(`Option 2 of ${q1} is correct`)).toBeChecked();
     await expect(label(`Item 3 of ${q2}`)).toHaveValue(ORDER.items[2]!);
+    await list.getByRole("link", { name: new RegExp(`1\\.1 ${STEP1.title}`) }).click();
+    await expect(label(`Option 2 of ${q1} is correct`)).toBeChecked();
+    // the company tabs were not touched by this save
+    await page.goto("/admin/company/company");
+    await expect(page.getByLabel("Company name")).toHaveValue("Chas Academy");
   });
 
-  test("handler creates a student and copies the link", async ({ page, context }) => {
+  test("handler creates a student in the dialog and copies the link", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("/admin/students");
     await expect(page.getByText(/no students yet/i)).toBeVisible();
+    await page.getByRole("main").getByRole("button", { name: "Add student" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add student" });
+    await expect(dialog.getByLabel("Student name")).toBeFocused();
     // prefilled defaults, which the handler can change
-    await expect(page.getByLabel("School")).toHaveValue("Chas Academy");
-    await expect(page.getByLabel("Programme")).toHaveValue("Fullstack JavaScript");
+    await expect(dialog.getByLabel("School")).toHaveValue("Chas Academy");
+    await expect(dialog.getByLabel("Programme")).toHaveValue("Fullstack JavaScript");
 
-    await page.getByLabel("Student name").fill("Maja Lindqvist");
-    await page.getByLabel("Student email").fill("maja@example.com");
-    await page.getByLabel("Start date").fill("2026-12-01");
-    await page.getByLabel("End date").fill("2099-03-20");
-    await page.getByLabel("Internship project").fill("Build a small web app.");
-    await page.getByRole("button", { name: "Create student" }).click();
+    await dialog.getByLabel("Student name").fill("Maja Lindqvist");
+    await dialog.getByLabel("Student email").fill("maja@example.com");
+    await dialog.getByLabel("Start date").fill("2026-12-01");
+    await dialog.getByLabel("End date").fill("2099-03-20");
+    await dialog.getByLabel("Internship project").fill("Build a small web app.");
+    await dialog.getByRole("button", { name: "Create student" }).click();
 
-    const panel = page.getByRole("region", { name: /link for maja/i });
+    const panel = dialog.getByRole("region", { name: /link for maja/i });
     await expect(panel.getByText(/will not be shown again/i)).toBeVisible();
     maja.link = (await panel.locator("p.font-mono").innerText()).trim();
     expect(maja.link).toMatch(/\/s\/[A-Za-z0-9_-]{22}$/);
+    await expect(panel.getByRole("link", { name: "Email link to Maja Lindqvist" })).toHaveAttribute("href", /^mailto:maja@example\.com\?/);
 
     await panel.getByRole("button", { name: "Copy link" }).click();
     await expect(panel.getByText("Copied to clipboard.")).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(maja.link);
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // the list updated without a reload
     await expect(page.getByText("0 of 2 steps")).toBeVisible();
 
-    await page.getByRole("link", { name: "Maja Lindqvist", exact: true }).click();
-    maja.id = new URL(page.url()).pathname.split("/").pop()!;
+    // the navbar's Students menu lists her too
+    await mainNav(page).getByRole("button", { name: "Students" }).click();
+    const menu = page.getByRole("region", { name: "Students" });
+    await expect(page.getByRole("searchbox", { name: "Find a student" })).toBeFocused();
+    await menu.getByRole("link", { name: /Maja Lindqvist/ }).click();
+    await expect(page).toHaveURL(/\/admin\/students\/\d+\/overview$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Maja Lindqvist");
+    maja.id = new URL(page.url()).pathname.split("/")[3]!;
     expect(maja.id).toMatch(/^\d+$/);
   });
 
@@ -365,16 +413,25 @@ test.describe.serial("guided onboarding: handler writes it, student goes through
     await page.goto("/admin/students");
     await expect(page.getByText("2 of 2 steps")).toBeVisible();
 
-    await page.goto(`/admin/students/${maja.id}`);
-    const progress = page.getByRole("region", { name: "Onboarding progress" });
+    await page.goto(`/admin/students/${maja.id}/overview`);
+    await expect(page.getByRole("region", { name: "Progress" }).getByText("2 of 2 steps done")).toBeVisible();
+    await expect(page.getByText("1 question with all tries used")).toBeVisible();
+
+    const tabs = page.getByRole("navigation", { name: "Student sections" });
+    await tabs.getByRole("link", { name: "Answers" }).click();
+    await expect(page).toHaveURL(new RegExp(`/admin/students/${maja.id}/answers$`));
+    const progress = page.getByRole("region", { name: "Answers" });
     await expect(progress.getByText("2 of 2 steps done")).toBeVisible();
     await expect(progress.getByText("Needed 2 tries")).toBeVisible();
     await expect(progress.getByText("Used all 3 tries")).toBeVisible();
     await expect(progress.getByText("How the team reviews code.")).toBeVisible();
-    // student text is shown as text, never as HTML
-    await expect(progress.getByText("Ask about the <b>code review</b> routine.")).toBeVisible();
-    await expect(progress.locator("b")).toHaveCount(0);
     await expect(progress.getByRole("button", { name: /Let them continue/ })).toHaveCount(0);
+
+    await tabs.getByRole("link", { name: "Notes & checklist" }).click();
+    const notes = page.getByRole("region", { name: "Student's notes" });
+    // student text is shown as text, never as HTML
+    await expect(notes.getByText("Ask about the <b>code review</b> routine.")).toBeVisible();
+    await expect(notes.locator("b")).toHaveCount(0);
 
     await page.getByRole("checkbox", { name: /Sign the NDA/ }).click();
     await expect(page.locator('[data-status="done"]')).toHaveCount(1);
@@ -391,7 +448,8 @@ test.describe.serial("guided onboarding: handler writes it, student goes through
 
   test("handler lets a student continue past a step (with confirmation)", async ({ page, browser }) => {
     ali = await createStudent(page, "Ali Hassan", "ali@example.com");
-    const progress = page.getByRole("region", { name: "Onboarding progress" });
+    await page.getByRole("navigation", { name: "Student sections" }).getByRole("link", { name: "Answers" }).click();
+    const progress = page.getByRole("region", { name: "Answers" });
     await expect(progress.getByText("The student has not started yet.")).toBeVisible();
 
     const trigger = progress.getByRole("button", { name: `Let them continue: ${STEP1.title}` });
@@ -407,6 +465,8 @@ test.describe.serial("guided onboarding: handler writes it, student goes through
     await dialog.getByRole("button", { name: "Yes, let them continue" }).click();
     await expect(progress.getByText("Completed by you")).toBeVisible();
     await expect(progress.getByText("1 of 2 steps done")).toBeVisible();
+    // the header's count follows
+    await expect(page.getByText("1 of 2 steps", { exact: true })).toBeVisible();
 
     await asStudent(browser, async (student) => {
       await student.goto(ali.link);
@@ -450,23 +510,59 @@ test.describe.serial("guided onboarding: handler writes it, student goes through
     );
   });
 
+  /** Every handler page, with something on it that shows the page has loaded. */
+  const adminPages = () => [
+    { path: "/admin/students", ready: (p: Page) => p.getByText("2 of 2 steps") },
+    { path: "/admin/onboarding", ready: (p: Page) => p.getByLabel("Category 1 title", { exact: true }) },
+    { path: `/admin/onboarding/${stepIds[1]}`, ready: (p: Page) => p.getByLabel("Step 1.2 title", { exact: true }) },
+    ...["company", "links", "contact", "first-day", "checklist", "faq"].map((tab) => ({
+      path: `/admin/company/${tab}`,
+      ready: (p: Page) => p.getByRole("button", { name: "Save changes" }),
+    })),
+    { path: `/admin/students/${maja.id}/overview`, ready: (p: Page) => p.getByText("2 of 2 steps done") },
+    { path: `/admin/students/${maja.id}/agreement`, ready: (p: Page) => p.getByLabel("Student name") },
+    { path: `/admin/students/${maja.id}/answers`, ready: (p: Page) => p.getByText("2 of 2 steps done") },
+    { path: `/admin/students/${maja.id}/notes`, ready: (p: Page) => p.getByText("Ask about the <b>code review</b> routine.") },
+    { path: `/admin/students/${maja.id}/link`, ready: (p: Page) => p.getByRole("button", { name: "Delete student" }) },
+  ];
+
   test("handler pages have no serious accessibility violations (axe)", async ({ page }) => {
-    for (const path of ["/admin/template", "/admin/students", `/admin/students/${maja.id}`]) {
+    for (const { path, ready } of adminPages()) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      if (path === "/admin/template") await expect(page.getByLabel("Step 1.1 title", { exact: true })).toBeVisible();
-      if (path.includes(maja.id)) await expect(page.getByText("2 of 2 steps done")).toBeVisible();
+      await expect(ready(page)).toBeVisible();
       await expectNoSeriousViolations(page, path);
     }
+    // Open overlays: the Students menu and the Add student dialog.
+    await page.goto("/admin/students");
+    await mainNav(page).getByRole("button", { name: "Students" }).click();
+    await expect(page.getByRole("region", { name: "Students" }).getByRole("link", { name: /Maja/ })).toBeVisible();
+    await expectNoSeriousViolations(page, "Students menu");
+    await page.keyboard.press("Escape");
+    await expect(mainNav(page).getByRole("button", { name: "Students" })).toBeFocused();
+    await mainNav(page).getByRole("button", { name: "Add student" }).click();
+    await expect(page.getByRole("dialog", { name: "Add student" })).toBeVisible();
+    await expectNoSeriousViolations(page, "Add student dialog");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // The menu drawer on narrow screens.
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.getByRole("button", { name: "Menu" }).click();
+    const drawer = page.getByRole("dialog", { name: "Menu" });
+    await expect(drawer.getByRole("link", { name: "Onboarding" })).toBeVisible();
+    await expectNoSeriousViolations(page, "admin menu drawer");
+    await drawer.getByRole("link", { name: "Onboarding" }).click();
+    await expect(page).toHaveURL(/\/admin\/onboarding$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
   test("no horizontal scroll at 320, 390, 820 and 1280 px on student and handler pages", async ({ page, browser }) => {
     for (const width of [320, 390, 820, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      for (const path of ["/admin/template", "/admin/students", `/admin/students/${maja.id}`]) {
+      for (const { path, ready } of adminPages()) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-        if (path.includes(maja.id)) await expect(page.getByText("2 of 2 steps done")).toBeVisible();
+        await expect(ready(page)).toBeVisible();
         expect(await horizontalOverflow(page), `${path} at ${width}px`).toBeLessThanOrEqual(0);
       }
       await asStudent(
@@ -486,6 +582,8 @@ test.describe.serial("guided onboarding: handler writes it, student goes through
   test("'New link' makes the old link show the neutral message", async ({ page, browser }) => {
     const oldLink = maja.link;
     await page.goto(`/admin/students/${maja.id}`);
+    await expect(page).toHaveURL(new RegExp(`/admin/students/${maja.id}/overview$`));
+    await page.getByRole("navigation", { name: "Student sections" }).getByRole("link", { name: "Link" }).click();
     await page.getByRole("button", { name: "New link" }).click();
     await expect(page.getByText(/old link no longer works/i)).toBeVisible();
     maja.link = (await page.locator("p.font-mono").innerText()).trim();
@@ -503,7 +601,7 @@ test.describe.serial("guided onboarding: handler writes it, student goes through
   });
 
   test("'Disable link' gives the same neutral text as an unknown link", async ({ page, browser }) => {
-    await page.goto(`/admin/students/${maja.id}`);
+    await page.goto(`/admin/students/${maja.id}/link`);
     await page.getByRole("button", { name: "Disable link" }).click();
     await expect(page.getByText("Link disabled").first()).toBeVisible();
 
@@ -529,7 +627,7 @@ test.describe.serial("guided onboarding: handler writes it, student goes through
 
   test("deleting a student removes it and its link stops working", async ({ page, browser }) => {
     for (const s of [maja, ali]) {
-      await page.goto(`/admin/students/${s.id}`);
+      await page.goto(`/admin/students/${s.id}/link`);
       await page.getByRole("button", { name: "Delete student" }).click();
       await page.getByRole("button", { name: "Delete permanently" }).click();
       await expect(page).toHaveURL(/\/admin\/students$/);
