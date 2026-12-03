@@ -4,11 +4,14 @@ import { type Browser, type Page, expect, test } from "@playwright/test";
 /**
  * End-to-end flow of the guided onboarding, with Chas Academy as the example company.
  * Runs against the real Worker + a fresh local D1 (see playwright.config.ts). The handler is signed in through
- * DEV_ACCESS_EMAIL from .dev.vars; a student always opens the link in a brand-new browser context.
+ * seeded e2e account (see playwright.config.ts) and logs in before each test; a student always opens the link in a
+ * brand-new browser context.
  */
 
+import { E2E_PASSWORD, E2E_USERNAME, logIn } from "./helpers";
+
 const NEUTRAL = "This link does not work. Please contact your placement coordinator.";
-const HANDLER_EMAIL = "dev@example.com"; // from .dev.vars.example
+const HANDLER_NAME = E2E_USERNAME; // how the handler is recorded on ticked checklist items
 const LOCKED_NOTICE = "Please finish the earlier steps first.";
 
 // The onboarding the handler writes in the editor: one category, two steps.
@@ -90,6 +93,10 @@ async function createStudent(page: Page, name: string, email: string) {
 }
 
 test.describe.serial("guided onboarding: handler writes it, student goes through it", () => {
+  test.beforeEach(async ({ page }) => {
+    await logIn(page, E2E_USERNAME, E2E_PASSWORD);
+  });
+
   test("handler fills in the company tabs and saves them together", async ({ page }) => {
     await page.goto("/admin/template");
     await expect(page).toHaveURL(/\/admin\/company\/company$/);
@@ -239,7 +246,7 @@ test.describe.serial("guided onboarding: handler writes it, student goes through
       // no handler UI and no handler data
       await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
       await expect(page.locator("body")).not.toContainText("maja@example.com");
-      await expect(page.locator("body")).not.toContainText(HANDLER_EMAIL);
+      await expect(page.locator("body")).not.toContainText(HANDLER_NAME);
 
       // the step ids, for the deep-link tests below (the student API itself is the source)
       const view = JSON.parse(bodies.find((b) => b.includes('"onboarding"')) ?? "{}");
@@ -435,14 +442,14 @@ test.describe.serial("guided onboarding: handler writes it, student goes through
 
     await page.getByRole("checkbox", { name: /Sign the NDA/ }).click();
     await expect(page.locator('[data-status="done"]')).toHaveCount(1);
-    await expect(page.getByText(new RegExp(`by ${HANDLER_EMAIL}`))).toBeVisible();
+    await expect(page.getByText(new RegExp(`by ${HANDLER_NAME}`))).toBeVisible();
 
     await asStudent(browser, async (student) => {
       await student.goto(`${maja.link}/_internship`);
       await expect(student.locator('[data-status="done"]')).toHaveCount(1);
       await expect(student.getByText("1 of 2 done", { exact: true })).toBeVisible();
       // the student never sees who ticked it
-      await expect(student.locator("body")).not.toContainText(HANDLER_EMAIL);
+      await expect(student.locator("body")).not.toContainText(HANDLER_NAME);
     });
   });
 

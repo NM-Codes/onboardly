@@ -1,4 +1,6 @@
-import type { AdminOnboardingDto, ChecklistItem, LocationType, OnboardingContent, PlacementDto } from "@shared/types";
+import type {
+  AdminOnboardingDto, ChecklistItem, EmailResult, LocationType, OnboardingContent, PlacementDto,
+} from "@shared/types";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Button } from "@/components/motion/button/base";
@@ -10,12 +12,14 @@ import {
   updateChecklistItem, updatePlacement,
 } from "../../api";
 import { CopyLink } from "../../components/CopyLink";
+import { EmailStatus } from "../../components/EmailStatus";
 import { Section, SelectField, TextArea } from "../../components/form";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StudentFields } from "../../components/StudentFields";
 import { formatDateTime, validateStudent } from "../../lib/format";
 import { useLeaveGuard } from "../../lib/useLeaveGuard";
 import { useStudent } from "../AdminStudentDetail";
+import { OpenStudentView } from "../../components/OpenStudentView";
 import { OnboardingProgress } from "./OnboardingProgress";
 import { errorMessage, useStudents } from "./studentsContext";
 
@@ -39,9 +43,11 @@ const quickLink =
 
 /** Overview: where the student is in the onboarding, and links to the other tabs. */
 export function StudentOverview() {
-  const { id, placement } = useStudent();
+  const { id, placement, setPlacement, demo } = useStudent();
   const [data, setData] = useState<{ onboarding: OnboardingContent; progress: AdminOnboardingDto } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const latest = useRef(placement);
+  latest.current = placement;
 
   useEffect(() => {
     let current = true;
@@ -102,6 +108,11 @@ export function StudentOverview() {
   return (
     <>
       <Section title="Progress">{summary}</Section>
+      {demo ? (
+        <Section title="Student view" hint="See what the student sees. Opens a fresh link in a new tab.">
+          <OpenStudentView id={id} onOpened={() => latest.current.linkRevokedAt && setPlacement({ ...latest.current, linkRevokedAt: null })} />
+        </Section>
+      ) : null}
       <Section title="Quick links">
         <div className="flex flex-wrap gap-2">
           <Link to={`${base}/answers`} className={quickLink}>
@@ -327,7 +338,7 @@ export function StudentNotes() {
 
 /** Link: the student's link (new, disable) and deleting the student. */
 export function StudentLink() {
-  const { id, placement, setPlacement } = useStudent();
+  const { id, placement, setPlacement, demo } = useStudent();
   const { remove } = useStudents();
   const navigate = useNavigate();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -400,6 +411,19 @@ export function StudentLink() {
           </Button>
         </div>
       </Section>
+
+      {demo ? (
+        <Section title="Student view" hint="See what the student sees. Opens a fresh link in a new tab; the old link stops working.">
+          <OpenStudentView
+            id={id}
+            onOpened={() => {
+              setNewLink(null);
+              setEmailResult(undefined);
+              setPlacement({ ...latest.current, linkRevokedAt: null });
+            }}
+          />
+        </Section>
+      ) : null}
 
       <Section title="Delete student">
         {!confirmingDelete ? (

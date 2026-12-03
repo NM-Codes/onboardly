@@ -8,7 +8,7 @@ vi.mock("../api", async (orig) => ({
   ...(await orig<typeof import("../api")>()),
   listPlacements: vi.fn(),
   getPlacement: vi.fn(), updatePlacement: vi.fn(), deletePlacement: vi.fn(),
-  regenerateLink: vi.fn(), revokeLink: vi.fn(),
+  regenerateLink: vi.fn(), revokeLink: vi.fn(), previewLink: vi.fn(), getMe: vi.fn(),
   addChecklistItem: vi.fn(), updateChecklistItem: vi.fn(), deleteChecklistItem: vi.fn(),
   getTemplate: vi.fn(), getOnboardingProgress: vi.fn(), completeStepForStudent: vi.fn(),
 }));
@@ -29,6 +29,7 @@ const tabs = () => screen.getByRole("navigation", { name: "Student sections" });
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(api.getMe).mockResolvedValue({ workspace: { kind: "owner", name: "Acme", expiresAt: "" } });
   vi.mocked(api.listPlacements).mockResolvedValue([placement()]);
   vi.mocked(api.getTemplate).mockResolvedValue(template({ onboarding }));
   vi.mocked(api.getOnboardingProgress).mockResolvedValue(progress({ notes: "Met my buddy" }));
@@ -227,6 +228,30 @@ describe("Notes & checklist tab", () => {
 });
 
 describe("Link tab", () => {
+  it.each([
+    [{ status: "sent" } as const, "Email sent to maja@example.com."],
+    [{ status: "not_sent", reason: "not_allowed" } as const, "Email sending is limited in this demo – copy the link instead."],
+    [{ status: "not_sent", reason: "not_configured" } as const, "Email sending is limited in this demo – copy the link instead."],
+    [{ status: "not_sent", reason: "limit_reached" } as const, "Email limit reached for this demo – copy the link instead."],
+  ])("'New link' shows the email status (%o) next to the link", async (email, text) => {
+    const user = userEvent.setup();
+    vi.mocked(api.regenerateLink).mockResolvedValue({ link: LINK, email });
+    renderTab("link");
+    await user.click(await screen.findByRole("button", { name: "New link" }));
+    expect(await screen.findByText(LINK)).toBeTruthy();
+    expect(screen.getByText(text).getAttribute("role")).toBe("status");
+  });
+
+  it("'New link' without an email address says nothing about email", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getPlacement).mockResolvedValue(placement({ studentEmail: "" }));
+    vi.mocked(api.regenerateLink).mockResolvedValue({ link: LINK });
+    renderTab("link");
+    await user.click(await screen.findByRole("button", { name: "New link" }));
+    expect(await screen.findByText(LINK)).toBeTruthy();
+    expect(screen.queryByText(/email sent|email sending|email limit/i)).toBeNull();
+  });
+
   it("'New link' regenerates, shows the new link once and copies it", async () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
@@ -305,5 +330,163 @@ describe("Link tab", () => {
     await user.click(screen.getByRole("button", { name: /delete permanently/i }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/went wrong/i);
     expect(pathname()).toBe("/admin/students/7/link");
+  });
+});
+
+describe("Open student view (demo only)", () => {
+  const demoMe = () =>
+    vi.mocked(api.getMe).mockResolvedValue({ workspace: { kind: "demo", name: "Demo", expiresAt: new Date(Date.now() + 3600_000).toISOString() } });
+  const PREVIEW = `${window.location.origin}/s/PreviewTokenPreviewTok`;
+  const openBtn = () => screen.findByRole("button", { name: /Open student view/ });
+  const fakeTab = () => ({ opener: "x" as unknown, location: { href: "" }, close: vi.fn() });
+
+  it("is not shown for an owner workspace", async () => {
+    renderTab("overview");
+    await screen.findByRole("heading", { level: 1, name: "Maja Lindqvist" });
+    await waitFor(() => expect(api.getMe).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: /Open student view/ })).toBeNull();
+    await userEvent.setup().click(within(tabs()).getByRole("link", { name: "Link" }));
+    await screen.findByRole("button", { name: "New link" });
+    expect(screen.queryByRole("button", { name: /Open student view/ })).toBeNull();
+  });
+
+  it("is shown in a demo on Overview and Link, with a screen reader hint for the new tab", async () => {
+    demoMe();
+    const user = userEvent.setup();
+    renderTab("overview");
+    const btn = await openBtn();
+    expect(btn.textContent).toBe("Open student view (opens in a new tab)");
+    await user.click(within(tabs()).getByRole("link", { name: "Link" }));
+    expect(await openBtn()).toBeTruthy();
+    await user.click(within(tabs()).getByRole("link", { name: "Agreement" }));
+    await screen.findByLabelText("Student name");
+    expect(screen.queryByRole("button", { name: /Open student view/ })).toBeNull();
+  });
+
+  it("opens a blank tab in the click, then points it at the link", async () => {
+    demoMe();
+    const tab = fakeTab();
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    vi.mocked(api.previewLink).mockResolvedValue({ link: PREVIEW });
+    renderTab("overview");
+    await userEvent.setup().click(await openBtn());
+    await waitFor(() => expect(tab.location.href).toBe(PREVIEW));
+    expect(open).toHaveBeenCalledWith("", "_blank");
+    expect(api.previewLink).toHaveBeenCalledWith(7);
+    expect(tab.opener).toBeNull();
+    expect(tab.close).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    open.mockRestore();
+  });
+
+  it("closes the tab and shows an alert after the button when the call fails", async () => {
+    demoMe();
+    const tab = fakeTab();
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    vi.mocked(api.previewLink).mockRejectedValue(new ApiError(404, "Student not found."));
+    renderTab("overview");
+    const btn = await openBtn();
+    await userEvent.setup().click(btn);
+    const alert = await within(screen.getByRole("main")).findByRole("alert");
+    expect(alert.textContent).toBe("Student not found.");
+    expect(tab.close).toHaveBeenCalled();
+    expect(tab.location.href).toBe("");
+    expect(btn.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    open.mockRestore();
+  });
+
+  it("shows the link with Copy link when the browser blocks the tab", async () => {
+    demoMe();
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    vi.mocked(api.previewLink).mockResolvedValue({ link: PREVIEW });
+    renderTab("overview");
+    await userEvent.setup().click(await openBtn());
+    expect((await screen.findByRole("status", { name: "" })).textContent).toBe("Your browser blocked the new tab – open the link below.");
+    expect(screen.getByText(PREVIEW)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    open.mockRestore();
+  });
+
+  it("ignores a second press while busy (aria-disabled, still focusable)", async () => {
+    demoMe();
+    const tab = fakeTab();
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    let done!: (v: { link: string }) => void;
+    vi.mocked(api.previewLink).mockReturnValue(new Promise((r) => (done = r)));
+    const user = userEvent.setup();
+    renderTab("overview");
+    const btn = await openBtn();
+    await user.click(btn);
+    expect(btn.getAttribute("aria-disabled")).toBe("true");
+    await user.click(btn);
+    expect(open).toHaveBeenCalledTimes(1);
+    done({ link: PREVIEW });
+    await waitFor(() => expect(btn.getAttribute("aria-disabled")).toBeNull());
+    open.mockRestore();
+  });
+
+  it("refuses a link that is not a student link on this site: closes the tab and shows an error", async () => {
+    demoMe();
+    const tab = fakeTab();
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    vi.mocked(api.previewLink).mockResolvedValue({ link: "https://evil.example.com/s/x" });
+    renderTab("overview");
+    await userEvent.setup().click(await openBtn());
+    expect((await within(screen.getByRole("main")).findByRole("alert")).textContent).toMatch(/could not open/i);
+    expect(tab.close).toHaveBeenCalled();
+    expect(tab.location.href).toBe("");
+    open.mockRestore();
+  });
+
+  it("Link tab: opening re-enables a disabled link and drops a stale new link", async () => {
+    demoMe();
+    vi.mocked(api.getPlacement).mockResolvedValue(placement({ linkRevokedAt: "2026-02-01T10:00:00.000Z" }));
+    vi.mocked(api.regenerateLink).mockResolvedValue({ link: LINK });
+    const open = vi.spyOn(window, "open").mockReturnValue(fakeTab() as unknown as Window);
+    vi.mocked(api.previewLink).mockResolvedValue({ link: PREVIEW });
+    const user = userEvent.setup();
+    renderTab("link");
+    await user.click(await screen.findByRole("button", { name: "New link" }));
+    expect(await screen.findByText(LINK)).toBeTruthy();
+    await user.click(await openBtn());
+    await waitFor(() => expect(screen.queryByText(LINK)).toBeNull());
+    expect(screen.getByText("The link is active.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Disable link" }).hasAttribute("disabled")).toBe(false);
+    open.mockRestore();
+  });
+
+  it("Overview: opening a disabled student's view clears 'Link disabled'", async () => {
+    demoMe();
+    vi.mocked(api.getPlacement).mockResolvedValue(placement({ linkRevokedAt: "2026-02-01T10:00:00.000Z" }));
+    const open = vi.spyOn(window, "open").mockReturnValue(fakeTab() as unknown as Window);
+    vi.mocked(api.previewLink).mockResolvedValue({ link: PREVIEW });
+    renderTab("overview");
+    expect(await screen.findByRole("link", { name: "Link disabled: make a new one" })).toBeTruthy();
+    await userEvent.setup().click(await openBtn());
+    expect(await screen.findByRole("link", { name: "Student link" })).toBeTruthy();
+    open.mockRestore();
+  });
+
+  it("a request that finishes after the student view was left changes nothing", async () => {
+    demoMe();
+    vi.mocked(api.getPlacement).mockResolvedValue(placement({ linkRevokedAt: "2026-02-01T10:00:00.000Z" }));
+    const tab = fakeTab();
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    let done!: (v: { link: string }) => void;
+    vi.mocked(api.previewLink).mockReturnValue(new Promise((r) => (done = r)));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderTab("link");
+    await user.click(await openBtn());
+    await user.click(within(tabs()).getByRole("link", { name: "Overview" }));
+    await screen.findByRole("link", { name: "Link disabled: make a new one" });
+    done({ link: PREVIEW });
+    await waitFor(() => expect(tab.location.href).toBe(PREVIEW));
+    // The unmounted button did not update the shared student.
+    expect(screen.getByRole("link", { name: "Link disabled: make a new one" })).toBeTruthy();
+    expect(err).not.toHaveBeenCalled();
+    err.mockRestore();
+    open.mockRestore();
   });
 });

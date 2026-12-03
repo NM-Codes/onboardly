@@ -89,6 +89,8 @@ export const updatePlacement = (id: number, patch: PlacementPatch) =>
 export const deletePlacement = (id: number) => request<void>(base(id), { method: "DELETE" });
 export const regenerateLink = (id: number) =>
   request<{ link: string; email?: EmailResult }>(`${base(id)}/regenerate-link`, { method: "POST" });
+/** Demo only: a fresh link to the student's view (the old one stops working). 403 `demo_only` for an owner workspace. */
+export const previewLink = (id: number) => request<{ link: string }>(`${base(id)}/preview-link`, { method: "POST" });
 export const revokeLink = (id: number) => request<void>(`${base(id)}/revoke-link`, { method: "POST" });
 export const addChecklistItem = (id: number, item: { label: string; description: string }) =>
   request<ChecklistItem>(`${base(id)}/checklist`, json(item));

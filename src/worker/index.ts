@@ -43,6 +43,8 @@ app.route("/api/student", student);
 const spa: import("hono").Handler<AppEnv> = (c) =>
   c.env.ASSETS.fetch(new Request(new URL("/", c.req.url)));
 app.get("/s/*", spa);
+// The site root has no page of its own: /admin/students sends visitors without a session on to /login.
+app.get("/", (c) => c.redirect("/admin/students", 302));
 // Bare /admin has no page of its own: the session check above has already sent visitors without one to /login.
 app.get("/admin", (c) => c.redirect("/admin/students", 302));
 app.get("/admin/*", spa);

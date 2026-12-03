@@ -122,6 +122,18 @@ admin.post("/placements/:id/regenerate-link", async (c) => {
   return c.json({ link, ...(email ? { email } : {}) });
 });
 
+/**
+ * Demo only: a fresh link to the student's view so a demo visitor can open it in a new tab. Like regenerate-link
+ * (the old link stops working) but it never sends an email.
+ */
+admin.post("/placements/:id/preview-link", async (c) => {
+  if (c.get("workspaceKind") !== "demo") return c.json({ error: "demo_only" }, 403);
+  const id = parseId(c.req.param("id"));
+  const token = id ? await regenerateToken(c.env.DB, c.get("workspaceId"), id) : null;
+  if (!id || !token) return notFound(c);
+  return c.json({ link: linkFor(c, token) });
+});
+
 admin.post("/placements/:id/revoke-link", async (c) => {
   const id = parseId(c.req.param("id"));
   return id && (await revokeLink(c.env.DB, c.get("workspaceId"), id)) ? c.body(null, 204) : notFound(c);

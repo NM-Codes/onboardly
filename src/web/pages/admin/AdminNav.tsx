@@ -1,4 +1,4 @@
-import { ChevronDown, Menu, Plus } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Plus } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { useDismiss } from "@/lib/hooks/use-dismiss";
@@ -16,7 +16,13 @@ const addButton =
   "inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /** Top bar of the handler pages: Students (dropdown), Onboarding, Company and Add student; a drawer on narrow screens. */
-export function AdminNav() {
+export function AdminNav({
+  onLogOut,
+  loggingOut,
+}: {
+  onLogOut: (opts?: { focusError?: boolean }) => void;
+  loggingOut: boolean;
+}) {
   const { openAddStudent } = useStudents();
   const [drawer, setDrawer] = useState(false);
   const inStudents = useLocation().pathname.startsWith("/admin/students");
@@ -36,6 +42,15 @@ export function AdminNav() {
           <button type="button" onClick={openAddStudent} className={cn(addButton, "ml-2")}>
             <Plus aria-hidden className="size-4" />
             Add student
+          </button>
+          <button
+            type="button"
+            onClick={() => onLogOut()}
+            aria-disabled={loggingOut || undefined}
+            className={cn(item(false), "aria-disabled:opacity-60")}
+          >
+            <LogOut aria-hidden className="size-4" />
+            Log out
           </button>
         </nav>
         <button
@@ -80,6 +95,19 @@ export function AdminNav() {
         >
           <Plus aria-hidden className="size-4" />
           Add student
+        </button>
+        <button
+          type="button"
+          aria-disabled={loggingOut || undefined}
+          onClick={() => {
+            setDrawer(false);
+            // The drawer and this button are gone when the answer comes: a failure takes focus.
+            onLogOut({ focusError: true });
+          }}
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-primary-foreground/40 px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-foreground aria-disabled:opacity-60"
+        >
+          <LogOut aria-hidden className="size-4" />
+          Log out
         </button>
       </Modal>
     </header>

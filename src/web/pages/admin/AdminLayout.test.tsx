@@ -10,6 +10,8 @@ vi.mock("../../api", async (orig) => ({
   getPlacement: vi.fn(),
   getTemplate: vi.fn(),
   getOnboardingProgress: vi.fn(),
+  getMe: vi.fn(),
+  logout: vi.fn(),
 }));
 import * as api from "../../api";
 
@@ -24,7 +26,10 @@ beforeEach(() => {
   vi.mocked(api.getPlacement).mockImplementation(async (id) => students.find((s) => s.id === id)!);
   vi.mocked(api.getTemplate).mockResolvedValue(template());
   vi.mocked(api.getOnboardingProgress).mockResolvedValue(progress());
+  vi.mocked(api.getMe).mockResolvedValue({ workspace: { kind: "owner", name: "Chas Academy", expiresAt: inHours(24 * 7) } });
 });
+
+const inHours = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
 
 const mainNav = () => screen.getByRole("navigation", { name: "Main" });
 
@@ -241,5 +246,142 @@ describe("Add student dialog", () => {
       await user.tab();
       expect(dialog.contains(document.activeElement)).toBe(true);
     }
+  });
+});
+
+describe("Session: demo banner and Log out", () => {
+  it("a demo workspace shows the banner with the hours left (rounded up) and the tip", async () => {
+    vi.mocked(api.getMe).mockResolvedValue({ workspace: { kind: "demo", name: "Demo", expiresAt: inHours(5.2) } });
+    renderAdmin("/admin/students");
+    const banner = await screen.findByRole("complementary", { name: "Demo workspace" });
+    expect(within(banner).getByText("Demo workspace · deleted in 6 h")).toBeTruthy();
+    expect(within(banner).getByText(/open a student's view to see what interns see/)).toBeTruthy();
+    expect(within(banner).getByRole("button", { name: "Log out" })).toBeTruthy();
+  });
+
+  it("the last hour still says 1 h", async () => {
+    vi.mocked(api.getMe).mockResolvedValue({ workspace: { kind: "demo", name: "Demo", expiresAt: inHours(0.01) } });
+    renderAdmin("/admin/students");
+    expect(await screen.findByText("Demo workspace · deleted in 1 h")).toBeTruthy();
+  });
+
+  it("an owner workspace has no banner but can log out", async () => {
+    renderAdmin("/admin/students");
+    await screen.findByRole("heading", { level: 1, name: "Students" });
+    await waitFor(() => expect(api.getMe).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("complementary", { name: "Demo workspace" })).toBeNull();
+    expect(screen.queryByText(/deleted in/)).toBeNull();
+    expect(within(mainNav()).getByRole("button", { name: "Log out" })).toBeTruthy();
+  });
+
+  it("Log out ends the session and goes to the login page (without the 'session ended' message)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.logout).mockResolvedValue(undefined);
+    renderAdmin("/admin/students");
+    await user.click(within(mainNav()).getByRole("button", { name: "Log out" }));
+    expect(api.logout).toHaveBeenCalledTimes(1);
+    await screen.findByRole("heading", { level: 1, name: "Log in" });
+    expect(pathname()).toBe("/login");
+    expect(screen.queryByText("Your session has ended.")).toBeNull();
+  });
+
+  it("Log out from the demo banner works too", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getMe).mockResolvedValue({ workspace: { kind: "demo", name: "Demo", expiresAt: inHours(3) } });
+    vi.mocked(api.logout).mockResolvedValue(undefined);
+    renderAdmin("/admin/students");
+    const banner = await screen.findByRole("complementary", { name: "Demo workspace" });
+    await user.click(within(banner).getByRole("button", { name: "Log out" }));
+    await screen.findByRole("heading", { level: 1, name: "Log in" });
+    expect(api.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed Log out says so without pushing the page down, stays, keeps focus and can be dismissed", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.logout).mockRejectedValue(new Error("offline"));
+    renderAdmin("/admin/students");
+    await screen.findByRole("heading", { level: 1, name: "Students" });
+    const button = within(mainNav()).getByRole("button", { name: "Log out" });
+    await user.click(button);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/could not log out/i);
+    // floats outside the page content instead of being inserted above it
+    expect(screen.getByRole("main").contains(alert)).toBe(false);
+    expect(pathname()).toBe("/admin/students");
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute("aria-disabled")).toBeNull();
+    await user.click(within(alert).getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("while logging out the button stays focusable (aria-disabled) and a second press does nothing", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.logout).mockReturnValue(new Promise(() => {}));
+    renderAdmin("/admin/students");
+    const button = within(mainNav()).getByRole("button", { name: "Log out" }) as HTMLButtonElement;
+    await user.click(button);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.disabled).toBe(false);
+    expect(document.activeElement).toBe(button);
+    await user.click(button);
+    expect(api.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it("Log out from the mobile drawer: a failure takes focus, as the drawer has closed", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.logout).mockRejectedValue(new Error("offline"));
+    renderAdmin("/admin/students");
+    await user.click(screen.getByRole("button", { name: "Menu" }));
+    const drawer = screen.getByRole("dialog", { name: "Menu" });
+    await user.click(within(drawer).getByRole("button", { name: "Log out" }));
+    const alert = await screen.findByRole("alert");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(alert));
+  });
+});
+
+describe("Add student dialog: email status", () => {
+  async function createStudent(email: Awaited<ReturnType<typeof api.createPlacement>>["email"], studentEmail = "nils@example.com") {
+    const user = userEvent.setup();
+    const created = placement({ id: 9, studentName: "Nils Nyss", studentEmail });
+    vi.mocked(api.createPlacement).mockResolvedValue({ placement: created, link: "https://x.example/s/NewNewNewNewNewNewNewNe", ...(email ? { email } : {}) });
+    renderAdmin("/admin/students");
+    await user.click(within(mainNav()).getByRole("button", { name: "Add student" }));
+    const dialog = screen.getByRole("dialog", { name: "Add student" });
+    await user.type(within(dialog).getByLabelText("Student name"), "Nils Nyss");
+    await user.type(within(dialog).getByLabelText("Start date"), "2026-01-12");
+    await user.type(within(dialog).getByLabelText("End date"), "2026-03-20");
+    await user.click(within(dialog).getByRole("button", { name: "Create student" }));
+    const panel = await within(dialog).findByRole("region", { name: /link for nils nyss/i });
+    // the link is always shown, whatever happened to the email
+    expect(within(panel).getByText("https://x.example/s/NewNewNewNewNewNewNewNe")).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Copy link" })).toBeTruthy();
+    return panel;
+  }
+
+  it("sent", async () => {
+    const panel = await createStudent({ status: "sent" });
+    expect(within(panel).getByRole("status").textContent).toBe("Email sent to nils@example.com.");
+  });
+
+  it("not allowed", async () => {
+    const panel = await createStudent({ status: "not_sent", reason: "not_allowed" });
+    expect(within(panel).getByRole("status").textContent).toBe("Email sending is limited in this demo – copy the link instead.");
+  });
+
+  it("not configured", async () => {
+    const panel = await createStudent({ status: "not_sent", reason: "not_configured" });
+    expect(within(panel).getByRole("status").textContent).toBe("Email sending is limited in this demo – copy the link instead.");
+  });
+
+  it("limit reached", async () => {
+    const panel = await createStudent({ status: "not_sent", reason: "limit_reached" });
+    expect(within(panel).getByRole("status").textContent).toBe("Email limit reached for this demo – copy the link instead.");
+  });
+
+  it("no email address: nothing about email", async () => {
+    const panel = await createStudent(undefined, "");
+    expect(within(panel).getByRole("status").textContent).toBe("");
+    expect(within(panel).queryByText(/email sent|email sending|email limit/i)).toBeNull();
   });
 });

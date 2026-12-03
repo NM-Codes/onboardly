@@ -22,3 +22,9 @@ if (!window.matchMedia) {
     dispatchEvent: () => false,
   })) as typeof window.matchMedia;
 }
+
+// No real network in component tests: a call nobody mocked fails like an offline browser would.
+// Tests that need responses stub fetch themselves (vi.stubGlobal).
+globalThis.fetch = async () => {
+  throw new TypeError("fetch is not available in tests");
+};

@@ -29,14 +29,14 @@ const isPage = (id: string) => (Object.values(PAGE) as string[]).includes(id);
 /** Page shell for the states before the data is there (loading, invalid link, error). */
 function PlainShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <SkipLink />
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex max-w-6xl items-center px-4 py-3">
           <Logos />
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8 outline-none">
+      <main id="main" tabIndex={-1} className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 py-8 outline-none">
         {children}
       </main>
       <Footer />

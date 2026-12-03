@@ -24,6 +24,12 @@ const escapeHtml = (s: string) =>
 const clip = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, MAX_NAME);
 const SEND_TIMEOUT_MS = 10_000;
 
+/** Visible in Workers logs; deliberately no addresses, names or links. */
+function logSendError(workspaceId: number, err: unknown) {
+  const e = err as { code?: unknown; message?: unknown } | null;
+  console.error("email send failed", { workspaceId, code: typeof e?.code === "string" ? e.code : undefined, message: typeof e?.message === "string" ? e.message : undefined });
+}
+
 /**
  * Emails the student link with fixed content. Every attempt that passes the checks is logged in email_log
  * (also failed sends). The slot is reserved with one conditional INSERT, so caps hold under parallel requests.
@@ -33,7 +39,8 @@ export async function sendStudentLink(
 ): Promise<EmailResult> {
   try {
     return await attempt(env, db, m, now, timeoutMs);
-  } catch {
+  } catch (err) {
+    logSendError(m.workspaceId, err);
     // Never throw to the route: the link must still be returned to the handler.
     return { status: "not_sent", reason: "not_allowed" };
   }
@@ -85,7 +92,8 @@ async function attempt(env: Env, db: D1Database, m: StudentLinkMail, now: Date, 
       }),
       new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("email send timed out")), timeoutMs); }),
     ]);
-  } catch {
+  } catch (err) {
+    logSendError(m.workspaceId, err);
     return { status: "not_sent", reason: "not_allowed" };
   } finally {
     clearTimeout(timer);

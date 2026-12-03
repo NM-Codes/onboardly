@@ -6,6 +6,7 @@ import { SectionTabs } from "../components/SectionTabs";
 import { StatusBadge } from "../components/StatusBadge";
 import { formatDate } from "../lib/format";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
+import type { AdminOutletContext } from "./admin/AdminLayout";
 import { StepsProgress, errorMessage, useStudents } from "./admin/studentsContext";
 
 export interface StudentContext {
@@ -15,6 +16,8 @@ export interface StudentContext {
   setPlacement: (p: PlacementDto) => void;
   /** Loads the student again (e.g. after "Let them continue" changed the step count). */
   refresh: () => void;
+  /** True in a demo workspace. */
+  demo: boolean;
 }
 
 /** The current student, for the tabs below /admin/students/:id. */
@@ -24,6 +27,7 @@ export const useStudent = () => useOutletContext<StudentContext>();
 export function AdminStudentDetail() {
   const id = Number(useParams().id);
   const { upsert } = useStudents();
+  const demo = useOutletContext<AdminOutletContext | null>()?.demo ?? false;
   const [placement, setPlacementState] = useState<PlacementDto | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   useDocumentTitle(placement ? `${placement.studentName} – Onboardly` : "Student – Onboardly");
@@ -113,7 +117,7 @@ export function AdminStudentDetail() {
         ]}
       />
       <div key={id} className="flex flex-col gap-5">
-        <Outlet context={{ id, placement, setPlacement, refresh } satisfies StudentContext} />
+        <Outlet context={{ id, placement, setPlacement, refresh, demo } satisfies StudentContext} />
       </div>
     </div>
   );
