@@ -2,11 +2,11 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { computeUnlocked, flattenStepIds, MAX_TRIES, stepIsReady } from "../../shared/steps";
 import type { AnswerResult, OnboardingContent, Question, Step, StudentProgress, StudentViewDto } from "../../shared/types";
-import { getPlacement } from "../db/placements";
+import { getPlacement, getPlacementWorkspaceId } from "../db/placements";
 import {
   completeStep, getNotes, getStudentProgress, MAX_ATTEMPTS, recordAnswer, saveNotes, TooManyAttempts,
 } from "../db/progress";
-import { getTemplate } from "../db/template";
+import { getTemplateOrNull } from "../db/template";
 import type { Env } from "../env";
 import { grade, parseAnswer, solutionFor, toPublicOnboarding } from "../grading";
 import { hashToken } from "../token";
@@ -63,14 +63,17 @@ async function shuffleSeed(db: D1Database, placementId: number): Promise<string>
  * Returns null when the placement no longer exists (e.g. deleted between the token check and this read).
  */
 export async function buildStudentView(db: D1Database, placementId: number): Promise<StudentViewDto | null> {
+  // The template is the one of the placement's own workspace.
+  const workspaceId = await getPlacementWorkspaceId(db, placementId);
+  if (workspaceId === null) return null;
   const [p, t, progress, notes, seed] = await Promise.all([
-    getPlacement(db, placementId),
-    getTemplate(db),
+    getPlacement(db, workspaceId, placementId),
+    getTemplateOrNull(db, workspaceId),
     getStudentProgress(db, placementId),
     getNotes(db, placementId),
     shuffleSeed(db, placementId),
   ]);
-  if (!p) return null;
+  if (!p || !t) return null;
   return {
     studentName: p.studentName, startDate: p.startDate, endDate: p.endDate, school: p.school, programme: p.programme,
     internship: {
@@ -154,6 +157,12 @@ async function readJsonObject(c: Ctx): Promise<Parsed> {
   return { ok: true, value: value as Record<string, unknown> };
 }
 
+/** The template of the placement's own workspace; null if the placement vanished meanwhile. */
+async function templateOfPlacement(db: D1Database, placementId: number) {
+  const workspaceId = await getPlacementWorkspaceId(db, placementId);
+  return workspaceId === null ? null : getTemplateOrNull(db, workspaceId);
+}
+
 /** One fixed body for every link failure reason, so the response reveals nothing about the link. */
 const linkInvalid = (c: Ctx) => c.body('{"error":"link_invalid"}', 404, { "Content-Type": "application/json" });
 
@@ -178,7 +187,8 @@ student.post("/:token/answers", async (c) => {
   const { questionId, answer: raw } = body.value;
   if (typeof questionId !== "string" || !("answer" in body.value)) return error(c, 400, "invalid_body");
 
-  const t = await getTemplate(db);
+  const t = await templateOfPlacement(db, id);
+  if (!t) return linkInvalid(c);
   const found = findQuestion(t.onboarding, questionId);
   if (!found) return error(c, 400, "unknown_question");
 
@@ -227,7 +237,8 @@ student.post("/:token/steps/:stepId/complete", async (c) => {
   if (id === null) return linkInvalid(c);
 
   const stepId = c.req.param("stepId");
-  const t = await getTemplate(db);
+  const t = await templateOfPlacement(db, id);
+  if (!t) return linkInvalid(c);
   const step = findStep(t.onboarding, stepId);
   if (!step) return error(c, 404, "unknown_step");
 

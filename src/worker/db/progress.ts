@@ -111,13 +111,16 @@ export interface AdminAnswerRecord {
 /** Raw stored answers and completions for the handler view (question texts are joined in TypeScript from the live template). */
 export async function getAdminProgress(
   db: D1Database,
+  workspaceId: number,
   placementId: number,
 ): Promise<{ answers: AdminAnswerRecord[]; completedStepIds: string[]; byHandlerStepIds: string[] }> {
   const [answers, steps] = await db.batch([
     db
-      .prepare("SELECT question_id, value, attempts, correct_at, first_try_correct FROM step_answers WHERE placement_id = ? ORDER BY question_id")
-      .bind(placementId),
-    db.prepare("SELECT step_id, by_handler FROM step_completions WHERE placement_id = ? ORDER BY completed_at, step_id").bind(placementId),
+      .prepare("SELECT question_id, value, attempts, correct_at, first_try_correct FROM step_answers WHERE placement_id = ? AND placement_id IN (SELECT id FROM placements WHERE workspace_id = ?) ORDER BY question_id")
+      .bind(placementId, workspaceId),
+    db
+      .prepare("SELECT step_id, by_handler FROM step_completions WHERE placement_id = ? AND placement_id IN (SELECT id FROM placements WHERE workspace_id = ?) ORDER BY completed_at, step_id")
+      .bind(placementId, workspaceId),
   ]);
   const stepRows = steps!.results as { step_id: string; by_handler: number }[];
   return {
@@ -131,16 +134,20 @@ export async function getAdminProgress(
 }
 
 /** Per question: how many students have a stored answer and how many were correct on the first try. */
-export async function getQuestionCounts(db: D1Database): Promise<Map<string, { students: number; firstTryCorrect: number }>> {
+export async function getQuestionCounts(db: D1Database, workspaceId: number): Promise<Map<string, { students: number; firstTryCorrect: number }>> {
   const { results } = await db
-    .prepare("SELECT question_id, COUNT(*) AS students, COALESCE(SUM(first_try_correct = 1), 0) AS first_try FROM step_answers GROUP BY question_id")
+    .prepare("SELECT question_id, COUNT(*) AS students, COALESCE(SUM(first_try_correct = 1), 0) AS first_try FROM step_answers WHERE placement_id IN (SELECT id FROM placements WHERE workspace_id = ?) GROUP BY question_id")
+    .bind(workspaceId)
     .all<{ question_id: string; students: number; first_try: number }>();
   return new Map(results.map((r) => [r.question_id, { students: r.students, firstTryCorrect: r.first_try }]));
 }
 
 /** step_id lists per placement, for counting done steps against the current template. */
-export async function getCompletedStepsByPlacement(db: D1Database): Promise<Map<number, string[]>> {
-  const { results } = await db.prepare("SELECT placement_id, step_id FROM step_completions").all<{ placement_id: number; step_id: string }>();
+export async function getCompletedStepsByPlacement(db: D1Database, workspaceId: number): Promise<Map<number, string[]>> {
+  const { results } = await db
+    .prepare("SELECT placement_id, step_id FROM step_completions WHERE placement_id IN (SELECT id FROM placements WHERE workspace_id = ?)")
+    .bind(workspaceId)
+    .all<{ placement_id: number; step_id: string }>();
   const m = new Map<number, string[]>();
   for (const r of results) {
     const steps = m.get(r.placement_id);

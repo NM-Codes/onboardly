@@ -7,7 +7,7 @@
     "directory": "./dist/client",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/s/*", "/admin/*"]
+    "run_worker_first": ["/api/*", "/s/*", "/admin", "/admin/*", "/login"]
   },
   "d1_databases": [
     {
@@ -17,9 +17,10 @@
       "migrations_dir": "migrations"
     }
   ],
+  "send_email": [{ "name": "EMAIL" }],
+  "triggers": { "crons": ["0 * * * *"] },
   "vars": {
     "ENVIRONMENT": "production",
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": ""
+    "EMAIL_FROM": ""
   }
 }

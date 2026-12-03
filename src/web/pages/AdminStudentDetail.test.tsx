@@ -251,7 +251,10 @@ describe("Link tab", () => {
 
   it("delete requires confirmation, then returns to the list without the student", async () => {
     const user = userEvent.setup();
-    vi.mocked(api.deletePlacement).mockResolvedValue(undefined);
+    // Like the server: once deleted, the student is no longer in the list (the Students page refetches it).
+    vi.mocked(api.deletePlacement).mockImplementation(async () => {
+      vi.mocked(api.listPlacements).mockResolvedValue([]);
+    });
     renderTab("link");
     await user.click(await screen.findByRole("button", { name: "Delete student" }));
     const dialog = screen.getByRole("alertdialog");
@@ -262,6 +265,27 @@ describe("Link tab", () => {
     await waitFor(() => expect(api.deletePlacement).toHaveBeenCalledWith(7));
     expect(await screen.findByText(/no students yet/i)).toBeTruthy();
     expect(pathname()).toBe("/admin/students");
+    // the refetch on the Students page has answered and the student stays gone
+    await waitFor(() => expect(api.listPlacements).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("link", { name: /Maja Lindqvist/ })).toBeNull();
+  });
+
+  it("a list request that was in flight during the delete cannot bring the student back", async () => {
+    const user = userEvent.setup();
+    let answerStale!: (v: ReturnType<typeof placement>[]) => void;
+    vi.mocked(api.listPlacements).mockReturnValueOnce(new Promise((r) => (answerStale = r)));
+    vi.mocked(api.deletePlacement).mockImplementation(async () => {
+      vi.mocked(api.listPlacements).mockResolvedValue([]);
+    });
+    renderTab("link");
+    await user.click(await screen.findByRole("button", { name: "Delete student" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: /delete permanently/i }));
+    expect(await screen.findByText(/no students yet/i)).toBeTruthy();
+    answerStale([placement()]);
+    await waitFor(() => expect(api.listPlacements).toHaveBeenCalledTimes(2));
+    await Promise.resolve();
+    expect(screen.queryByRole("link", { name: /Maja Lindqvist/ })).toBeNull();
+    expect(screen.getByText(/no students yet/i)).toBeTruthy();
   });
 
   it("cancel closes the confirmation without deleting", async () => {

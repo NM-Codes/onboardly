@@ -216,3 +216,8 @@ export interface QuestionStat {
   students: number;
   firstTryCorrect: number;
 }
+
+/** Outcome of trying to email a student link. `email` is omitted from responses when nothing was attempted. */
+export type EmailResult =
+  | { status: "sent" }
+  | { status: "not_sent"; reason: "not_configured" | "limit_reached" | "not_allowed" };

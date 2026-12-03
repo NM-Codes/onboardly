@@ -1,10 +1,11 @@
-import type { PlacementInput } from "@shared/types";
+import type { EmailResult, PlacementInput } from "@shared/types";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/motion/button/base";
 import { createPlacement } from "../../api";
 import { defaultEducation } from "../../brand";
 import { CopyLink } from "../../components/CopyLink";
+import { EmailStatus } from "../../components/EmailStatus";
 import { Modal } from "../../components/Modal";
 import { StudentFields } from "../../components/StudentFields";
 import { validateStudent } from "../../lib/format";
@@ -37,7 +38,9 @@ function AddStudentContent({ onClose, onBusy }: { onClose: () => void; onBusy: (
   const [form, setForm] = useState<PlacementInput>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [created, setCreated] = useState<{ id: number; name: string; email: string; link: string } | null>(null);
+  const [created, setCreated] = useState<{ id: number; name: string; email: string; link: string; emailResult?: EmailResult } | null>(
+    null,
+  );
   const createdRef = useRef<HTMLElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [focusForm, setFocusForm] = useState(false);
@@ -61,10 +64,10 @@ function AddStudentContent({ onClose, onBusy }: { onClose: () => void; onBusy: (
     onBusy(true);
     setError(null);
     try {
-      const { placement, link } = await createPlacement(form);
+      const { placement, link, email } = await createPlacement(form);
       upsert(placement);
       setForm(EMPTY);
-      setCreated({ id: placement.id, name: placement.studentName, email: placement.studentEmail, link });
+      setCreated({ id: placement.id, name: placement.studentName, email: placement.studentEmail, link, emailResult: email });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -84,6 +87,7 @@ function AddStudentContent({ onClose, onBusy }: { onClose: () => void; onBusy: (
         Link for {created.name}
       </h3>
       <p className="text-sm text-muted-foreground">Send it now. It will not be shown again.</p>
+      <EmailStatus result={created.emailResult} address={created.email} />
       <CopyLink link={created.link} email={created.email} studentName={created.name} />
       <div className="flex flex-wrap gap-3 border-t border-border pt-3">
         <Link

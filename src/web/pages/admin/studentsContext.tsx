@@ -62,7 +62,13 @@ export function StudentsProvider({ children, openAddStudent }: { children: React
       setStudents((list) => (list?.some((s) => s.id === p.id) ? list.map((s) => (s.id === p.id ? p : s)) : [p, ...(list ?? [])])),
     [],
   );
-  const remove = useCallback((id: number) => setStudents((list) => list && list.filter((s) => s.id !== id)), []);
+  const remove = useCallback((id: number) => {
+    // A list request already in flight was answered before the delete and could bring the student back: ignore it
+    // (the next refresh, e.g. on the Students page, fetches the list again).
+    latest.current++;
+    inFlight.current = false;
+    setStudents((list) => list && list.filter((s) => s.id !== id));
+  }, []);
 
   const value = useMemo(
     () => ({ students, loadError, reload, refresh, upsert, remove, openAddStudent }),

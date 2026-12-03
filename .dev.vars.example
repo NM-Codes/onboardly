@@ -1,3 +1,2 @@
 # Kopiera till .dev.vars för lokal utveckling. Filen .dev.vars är git-ignorerad.
 ENVIRONMENT=development
-DEV_ACCESS_EMAIL=dev@example.com

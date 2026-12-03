@@ -1,7 +1,7 @@
 -- Local development sample data: Chas Academy as the example company that receives the interns.
 -- All text is SAMPLE content so the app looks complete; replace it on the Template page.
 -- Run with: npm run db:seed:local   (local D1 only)
--- This only touches the single template row and its checklist; it never touches placements.
+-- This only touches workspace 1's template row and checklist (plus the `dev` account); it never touches placements.
 
 UPDATE template
 SET company_name    = 'Chas Academy',
@@ -33,16 +33,16 @@ SET company_name    = 'Chas Academy',
       {"question":"How often do I meet my supervisor?","answer":"You have a short check-in with Sara every week, and you can always ask for extra time."},
       {"question":"Do I have to sign anything?","answer":"Yes, the non-disclosure agreement (NDA) on your first day. You can read it in advance under Links and documents."}
     ]'
-WHERE id = 1;
+WHERE workspace_id = 1;
 
-DELETE FROM template_checklist_items;
-INSERT INTO template_checklist_items (label, description, position) VALUES
-  ('Sign the NDA', 'Read the agreement under Links and documents and sign it on your first day.', 0),
-  ('Confirm your start time', 'Reply to Sara''s email to confirm that 09:30 on day one works.', 1),
-  ('Read the welcome guide', 'Practical information about the office, lunch and who to contact.', 2),
-  ('Get access to your accounts', 'Email, chat, code repository and the project board.', 3),
-  ('Set up your laptop', 'Install the tools listed in the welcome guide.', 4),
-  ('Meet your supervisor', 'A short introduction call or coffee with Sara before you start.', 5);
+DELETE FROM template_checklist_items WHERE workspace_id = 1;
+INSERT INTO template_checklist_items (workspace_id, label, description, position) VALUES
+  (1, 'Sign the NDA', 'Read the agreement under Links and documents and sign it on your first day.', 0),
+  (1, 'Confirm your start time', 'Reply to Sara''s email to confirm that 09:30 on day one works.', 1),
+  (1, 'Read the welcome guide', 'Practical information about the office, lunch and who to contact.', 2),
+  (1, 'Get access to your accounts', 'Email, chat, code repository and the project board.', 3),
+  (1, 'Set up your laptop', 'Install the tools listed in the welcome guide.', 4),
+  (1, 'Meet your supervisor', 'A short introduction call or coffee with Sara before you start.', 5);
 
 -- The guided onboarding: 4 categories, 8 steps, every question type at least once.
 -- Same content as seed/onboarding-sample.json (a test checks that they match and that it passes validation).
@@ -283,4 +283,10 @@ SET onboarding = '{
       }
     ]
   }'
-WHERE id = 1;
+WHERE workspace_id = 1;
+
+-- LOCAL DEVELOPMENT ONLY – never run against production.
+-- Development account: username `dev`, password `dev` (hash precomputed with scripts/create-user.mjs).
+-- Attached to workspace 1. Re-running the seed keeps the existing row.
+INSERT OR IGNORE INTO users (username, password_hash, workspace_id)
+VALUES ('dev', 'pbkdf2-sha256$100000$iP07okBV3x2OoNDIKCFeCw$LSg19z9bJQFNgw3mqWx9CzmGgrgGtmUD1Z6ZlpSJEIc', 1);

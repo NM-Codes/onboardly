@@ -1,17 +1,19 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PlacementDto, PlacementInput, TemplateDto } from "../../src/shared/types";
-import app from "../../src/worker/index";
+import { app } from "../../src/worker/index";
 import { hashToken } from "../../src/worker/token";
+import { BASE, loginAs } from "./auth-helper";
 
-const devEnv = { ...env, ENVIRONMENT: "development", DEV_ACCESS_EMAIL: "handler@example.com" };
-// Explicitly production: must not depend on a local .dev.vars file.
-const prodEnv = { ...env, ENVIRONMENT: "production", DEV_ACCESS_EMAIL: undefined };
-const call = (method: string, path: string, body?: unknown, e: object = devEnv) =>
+let auth: Record<string, string>;
+beforeEach(async () => {
+  auth = await loginAs(1, { username: `handler-${crypto.randomUUID()}` });
+});
+const call = (method: string, path: string, body?: unknown, headers: Record<string, string> = auth) =>
   app.request(
-    `https://onboardly.example.com/api/admin${path}`,
-    { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) },
-    e,
+    `${BASE}/api/admin${path}`,
+    { method, headers, body: body === undefined ? undefined : JSON.stringify(body) },
+    env,
   );
 const json = async <T>(res: Response) => (await res.json()) as T;
 
@@ -171,12 +173,14 @@ describe("links", () => {
 });
 
 describe("checklist", () => {
-  it("ticking stores doneBy from the JWT email and doneAt; unticking clears both", async () => {
+  it("ticking stores doneBy from the logged-in username and doneAt; unticking clears both", async () => {
+    const username = `Handler-${crypto.randomUUID().slice(0, 8)}`;
+    auth = await loginAs(1, { username });
     const { placement } = await create();
     const item = placement.checklist[0]!;
     const url = `/placements/${placement.id}/checklist/${item.id}`;
     const done = await json<{ doneAt: string | null; doneBy: string | null }>(await call("PATCH", url, { done: true }));
-    expect(done.doneBy).toBe("handler@example.com");
+    expect(done.doneBy).toBe(username);
     expect(done.doneAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     const undone = await json<{ doneAt: string | null; doneBy: string | null }>(await call("PATCH", url, { done: false }));
     expect(undone.doneAt).toBeNull();
@@ -211,9 +215,9 @@ describe("checklist", () => {
 });
 
 describe("auth", () => {
-  it("placement routes without JWT → 401", async () => {
+  it("placement routes without a session → 401", async () => {
     for (const [m, p] of [["GET", "/placements"], ["POST", "/placements"], ["DELETE", "/placements/1"], ["POST", "/placements/1/regenerate-link"]]) {
-      expect((await call(m!, p!, undefined, prodEnv)).status).toBe(401);
+      expect((await call(m!, p!, undefined, { Origin: BASE })).status).toBe(401);
     }
   });
 });

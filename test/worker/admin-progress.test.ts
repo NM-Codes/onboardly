@@ -3,22 +3,25 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type {
   AdminOnboardingDto, OnboardingContent, PlacementDto, PlacementInput, QuestionStat, StudentViewDto, TemplateDto,
 } from "../../src/shared/types";
-import app from "../../src/worker/index";
+import { app } from "../../src/worker/index";
+import { BASE, loginAs } from "./auth-helper";
 
 const assets = { fetch: async () => new Response("<!doctype html><title>spa</title>") };
-const devEnv = { ...env, ENVIRONMENT: "development", DEV_ACCESS_EMAIL: "handler@example.com", ASSETS: assets };
-const prodEnv = { ...env, ENVIRONMENT: "production", DEV_ACCESS_EMAIL: undefined, ASSETS: assets };
-const BASE = "https://onboardly.example.com";
+const testEnv = { ...env, ASSETS: assets };
 
-const call = (e: object, method: string, path: string, body?: unknown) =>
+let auth: Record<string, string>;
+beforeEach(async () => {
+  auth = await loginAs();
+});
+const call = (headers: Record<string, string>, method: string, path: string, body?: unknown) =>
   app.request(
     `${BASE}${path}`,
-    { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) },
-    e,
+    { method, headers, body: body === undefined ? undefined : JSON.stringify(body) },
+    testEnv,
   );
-const admin = (method: string, path: string, body?: unknown) => call(devEnv, method, `/api/admin${path}`, body);
+const admin = (method: string, path: string, body?: unknown) => call(auth, method, `/api/admin${path}`, body);
 const student = (token: string, method: string, path: string, body?: unknown) =>
-  call(prodEnv, method, `/api/student/${token}${path}`, body);
+  call({ "Content-Type": "application/json" }, method, `/api/student/${token}${path}`, body);
 const answer = (token: string, questionId: string, a: unknown) => student(token, "POST", "/answers", { questionId, answer: a });
 
 const input: PlacementInput = {
@@ -188,14 +191,14 @@ describe("placements stepsDone/stepsTotal", () => {
 });
 
 describe("auth", () => {
-  it("all new routes require Access auth (no devEnv → 401)", async () => {
+  it("all new routes require a session (no cookie → 401)", async () => {
     const { placement } = await create();
     for (const [m, p] of [
       ["GET", `/api/admin/placements/${placement.id}/onboarding`],
       ["POST", `/api/admin/placements/${placement.id}/steps/s1/complete`],
       ["GET", "/api/admin/question-stats"],
     ] as const) {
-      expect((await call(prodEnv, m, p)).status).toBe(401);
+      expect((await call({ Origin: BASE }, m, p)).status).toBe(401);
     }
   });
 });

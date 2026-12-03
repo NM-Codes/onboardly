@@ -24,7 +24,7 @@ const seed = (q: string, attempts: number, correctAt: string | null = null) =>
 
 beforeEach(async () => {
   await env.DB.prepare("DELETE FROM placements").run();
-  pid = (await createPlacement(env.DB, input)).placement.id;
+  pid = (await createPlacement(env.DB, 1, input)).placement.id;
 });
 
 describe("recordAnswer", () => {
@@ -195,7 +195,7 @@ describe("cascade", () => {
   it("deleting the placement removes answers and completions", async () => {
     await recordAnswer(env.DB, pid, "q1", { optionId: "a" }, true, now);
     await completeStep(env.DB, pid, "s1", false, now);
-    await deletePlacement(env.DB, pid);
+    await deletePlacement(env.DB, 1, pid);
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM step_answers").first<{ n: number }>())!.n).toBe(0);
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM step_completions").first<{ n: number }>())!.n).toBe(0);
   });

@@ -5,20 +5,22 @@ import type {
 } from "../../src/shared/types";
 import { MAX_TRIES } from "../../src/shared/steps";
 import { completeStep, MAX_ATTEMPTS } from "../../src/worker/db/progress";
-import app from "../../src/worker/index";
+import { app } from "../../src/worker/index";
 import { buildStudentView, resolvePlacementId } from "../../src/worker/routes/student";
+import { BASE, loginAs } from "./auth-helper";
 
 const assets = { fetch: async () => new Response("<!doctype html><title>spa</title>", { headers: { "Content-Type": "text/html" } }) };
-const devEnv = { ...env, ENVIRONMENT: "development", DEV_ACCESS_EMAIL: "handler@example.com", ASSETS: assets };
-// Explicitly production: must not depend on a local .dev.vars file.
-const prodEnv = { ...env, ENVIRONMENT: "production", DEV_ACCESS_EMAIL: undefined, ASSETS: assets };
-const BASE = "https://onboardly.example.com";
+const prodEnv = { ...env, ASSETS: assets };
 
+let auth: Record<string, string>;
+beforeEach(async () => {
+  auth = await loginAs();
+});
 const admin = (method: string, path: string, body?: unknown) =>
   app.request(
     `${BASE}/api/admin${path}`,
-    { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) },
-    devEnv,
+    { method, headers: auth, body: body === undefined ? undefined : JSON.stringify(body) },
+    prodEnv,
   );
 const student = (token: string) => app.request(`${BASE}/api/student/${token}`, {}, prodEnv);
 const send = (method: string, path: string, body?: unknown, raw?: string) =>
@@ -535,13 +537,14 @@ describe("/s/:token routing", () => {
 });
 
 describe("/admin/* routing", () => {
-  it("requires Access for the admin SPA pages (401 without JWT)", async () => {
+  it("redirects the admin SPA pages to /login without a session", async () => {
     const res = await app.request(`${BASE}/admin/students`, {}, prodEnv);
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/login");
   });
 
   it("serves the SPA for an authenticated handler", async () => {
-    const res = await app.request(`${BASE}/admin/students`, {}, devEnv);
+    const res = await app.request(`${BASE}/admin/students`, { headers: { Cookie: auth.Cookie! } }, prodEnv);
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("spa");
   });

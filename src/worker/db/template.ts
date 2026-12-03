@@ -37,12 +37,14 @@ export function rowToInfo(r: Record<string, unknown>): OnboardingInfo {
   };
 }
 
-export async function getTemplate(db: D1Database): Promise<TemplateDto> {
+/** Null when the workspace has no template row (e.g. a demo workspace deleted by the cleanup cron meanwhile). */
+export async function getTemplateOrNull(db: D1Database, workspaceId: number): Promise<TemplateDto | null> {
   const [row, items] = await db.batch([
-    db.prepare(`SELECT ${INFO_COLUMNS.join(", ")}, onboarding FROM template WHERE id = 1`),
-    db.prepare("SELECT label, description FROM template_checklist_items ORDER BY position"),
+    db.prepare(`SELECT ${INFO_COLUMNS.join(", ")}, onboarding FROM template WHERE workspace_id = ?`).bind(workspaceId),
+    db.prepare("SELECT label, description FROM template_checklist_items WHERE workspace_id = ? ORDER BY position").bind(workspaceId),
   ]);
-  const r = row!.results[0] as Record<string, unknown>;
+  const r = row!.results[0] as Record<string, unknown> | undefined;
+  if (!r) return null;
   return {
     ...rowToInfo(r),
     checklist: items!.results as TemplateDto["checklist"],
@@ -51,17 +53,40 @@ export async function getTemplate(db: D1Database): Promise<TemplateDto> {
   };
 }
 
-/** Replaces the whole template atomically (one batch = one transaction in D1). */
-export async function saveTemplate(db: D1Database, t: TemplateDto): Promise<TemplateDto> {
+/** Throws for a workspace without a template row (admin paths: the workspace always has one). */
+export async function getTemplate(db: D1Database, workspaceId: number): Promise<TemplateDto> {
+  const t = await getTemplateOrNull(db, workspaceId);
+  if (!t) throw new Error(`workspace ${workspaceId} has no template`);
+  return t;
+}
+
+/** The statements that replace a workspace's whole template (shared by saveTemplate and createTemplate). */
+function replaceTemplateStatements(db: D1Database, workspaceId: number, t: TemplateDto): D1PreparedStatement[] {
   const set = INFO_COLUMNS.map((c) => `${c} = ?`).join(", ");
-  await db.batch([
-    db.prepare(`UPDATE template SET ${set}, onboarding = ? WHERE id = 1`).bind(...infoToValues(t), JSON.stringify(t.onboarding)),
-    db.prepare("DELETE FROM template_checklist_items"),
+  return [
+    db.prepare(`UPDATE template SET ${set}, onboarding = ? WHERE workspace_id = ?`).bind(...infoToValues(t), JSON.stringify(t.onboarding), workspaceId),
+    db.prepare("DELETE FROM template_checklist_items WHERE workspace_id = ?").bind(workspaceId),
     ...t.checklist.map((c, position) =>
       db
-        .prepare("INSERT INTO template_checklist_items (label, description, position) VALUES (?, ?, ?)")
-        .bind(c.label, c.description, position),
+        .prepare("INSERT INTO template_checklist_items (workspace_id, label, description, position) VALUES (?, ?, ?, ?)")
+        .bind(workspaceId, c.label, c.description, position),
     ),
+  ];
+}
+
+/** Replaces the whole template atomically (one batch = one transaction in D1). */
+export async function saveTemplate(db: D1Database, workspaceId: number, t: TemplateDto): Promise<TemplateDto> {
+  await db.batch(replaceTemplateStatements(db, workspaceId, t));
+  return getTemplate(db, workspaceId);
+}
+
+/**
+ * Creates a workspace's template row and fills it, in ONE batch (one D1 query).
+ * `getTemplate` throws for a workspace without a row.
+ */
+export async function createTemplate(db: D1Database, workspaceId: number, t: TemplateDto): Promise<void> {
+  await db.batch([
+    db.prepare("INSERT INTO template (workspace_id) VALUES (?)").bind(workspaceId),
+    ...replaceTemplateStatements(db, workspaceId, t),
   ]);
-  return getTemplate(db);
 }

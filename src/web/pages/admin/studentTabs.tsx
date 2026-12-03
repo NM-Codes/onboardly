@@ -332,6 +332,7 @@ export function StudentLink() {
   const navigate = useNavigate();
   const [actionError, setActionError] = useState<string | null>(null);
   const [newLink, setNewLink] = useState<string | null>(null);
+  const [emailResult, setEmailResult] = useState<EmailResult | undefined>(undefined);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -365,14 +366,17 @@ export function StudentLink() {
             <CopyLink link={newLink} email={placement.studentEmail} studentName={placement.studentName} />
           </div>
         ) : null}
+        <EmailStatus result={emailResult} address={placement.studentEmail} />
         <div className="flex flex-wrap gap-3">
           <Button
             type="button"
             variant="outline"
             onClick={() =>
               act(async () => {
-                const { link } = await regenerateLink(id);
+                setEmailResult(undefined);
+                const { link, email } = await regenerateLink(id);
                 setNewLink(link);
+                setEmailResult(email);
                 setPlacement({ ...latest.current, linkRevokedAt: null });
               })
             }
@@ -387,6 +391,7 @@ export function StudentLink() {
               act(async () => {
                 await revokeLink(id);
                 setNewLink(null);
+                setEmailResult(undefined);
                 setPlacement({ ...latest.current, linkRevokedAt: new Date().toISOString() });
               })
             }

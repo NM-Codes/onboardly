@@ -8,25 +8,46 @@ import { MAX_TRIES } from "../../shared/steps";
 import type { AdminAnswerRow, AdminOnboardingDto, QuestionStat } from "../../shared/types";
 import { completeStep, getAdminProgress, getNotes, getQuestionCounts } from "../db/progress";
 import { getTemplate, saveTemplate } from "../db/template";
-import type { Env } from "../env";
+import { sendStudentLink } from "../email";
+import type { AppEnv } from "../auth/middleware";
 import {
   validateChecklistEntry, validateChecklistPatch, validateOnboardingInfo,
   validatePlacementInput, validateTemplate,
 } from "../validation";
 
-export type AdminApp = { Bindings: Env; Variables: { userEmail: string } };
+/** Mounted behind requireApiSession (index.ts), which sets workspaceId/workspaceKind/userId from the session. */
+export const admin = new Hono<AppEnv>();
 
-export const admin = new Hono<AdminApp>();
-
-type Ctx = Context<AdminApp>;
+type Ctx = Context<AppEnv>;
 const notFound = (c: Ctx) => c.json({ error: "not_found" }, 404);
 /** Upper bound for the stored onboarding JSON (characters). */
 const MAX_ONBOARDING_CHARS = 1_000_000;
 const invalid = (c: Ctx, message: string) => c.json({ error: "validation_failed", message }, 400);
 const linkFor = (c: Ctx, token: string) => `${new URL(c.req.url).origin}/s/${token}`;
 
+/** Emails the link to the student; null (field omitted from the response) when the student has no email address. */
+async function emailLink(c: Ctx, to: string, studentName: string, link: string) {
+  if (!to.trim()) return null;
+  const workspaceId = c.get("workspaceId");
+  try {
+    const { companyName } = await getTemplate(c.env.DB, workspaceId);
+    return await sendStudentLink(c.env, c.env.DB, { workspaceId, kind: c.get("workspaceKind"), to, studentName, companyName, link });
+  } catch {
+    // Emailing is best effort: the link must still reach the handler.
+    return { status: "not_sent", reason: "not_allowed" } as const;
+  }
+}
+
 /** Path ids must be positive integers; anything else is simply "not found". */
 const parseId = (s: string | undefined): number | null => (s !== undefined && /^[1-9]\d{0,9}$/.test(s) ? Number(s) : null);
+
+/** Who ticked a checklist item: the logged-in username, or "Demo" for demo sessions. */
+async function doneByLabel(c: Ctx): Promise<string> {
+  const userId = c.get("userId");
+  if (userId === null) return "Demo";
+  const u = await c.env.DB.prepare("SELECT username FROM users WHERE id = ?").bind(userId).first<{ username: string }>();
+  return u?.username ?? "Demo";
+}
 
 async function readJson(c: Ctx): Promise<{ ok: true; body: unknown } | { ok: false; res: Response }> {
   try {
@@ -36,7 +57,7 @@ async function readJson(c: Ctx): Promise<{ ok: true; body: unknown } | { ok: fal
   }
 }
 
-admin.get("/template", async (c) => c.json(await getTemplate(c.env.DB)));
+admin.get("/template", async (c) => c.json(await getTemplate(c.env.DB, c.get("workspaceId"))));
 
 admin.put("/template", async (c) => {
   const b = await readJson(c);
@@ -44,29 +65,31 @@ admin.put("/template", async (c) => {
   const t = validateTemplate(b.body);
   if (typeof t === "string") return invalid(c, t);
   if (JSON.stringify(t.onboarding).length > MAX_ONBOARDING_CHARS) return invalid(c, "Onboarding content is too large");
-  return c.json(await saveTemplate(c.env.DB, t));
+  return c.json(await saveTemplate(c.env.DB, c.get("workspaceId"), t));
 });
 
-admin.get("/placements", async (c) => c.json(await listPlacements(c.env.DB)));
+admin.get("/placements", async (c) => c.json(await listPlacements(c.env.DB, c.get("workspaceId"))));
 
 admin.post("/placements", async (c) => {
   const b = await readJson(c);
   if (!b.ok) return b.res;
   const input = validatePlacementInput(b.body);
   if (typeof input === "string") return invalid(c, input);
-  const { placement, token } = await createPlacement(c.env.DB, input);
-  return c.json({ placement, link: linkFor(c, token) }, 201);
+  const { placement, token } = await createPlacement(c.env.DB, c.get("workspaceId"), input);
+  const link = linkFor(c, token);
+  const email = await emailLink(c, placement.studentEmail, placement.studentName, link);
+  return c.json({ placement, link, ...(email ? { email } : {}) }, 201);
 });
 
 admin.get("/placements/:id", async (c) => {
   const id = parseId(c.req.param("id"));
-  const p = id && (await getPlacement(c.env.DB, id));
+  const p = id && (await getPlacement(c.env.DB, c.get("workspaceId"), id));
   return p ? c.json(p) : notFound(c);
 });
 
 admin.patch("/placements/:id", async (c) => {
   const id = parseId(c.req.param("id"));
-  const existing = id ? await getPlacement(c.env.DB, id) : null;
+  const existing = id ? await getPlacement(c.env.DB, c.get("workspaceId"), id) : null;
   if (!id || !existing) return notFound(c);
   const b = await readJson(c);
   if (!b.ok) return b.res;
@@ -80,24 +103,28 @@ admin.patch("/placements/:id", async (c) => {
   const input = validatePlacementInput(merged);
   if (typeof input === "string") return invalid(c, input);
 
-  const updated = await updatePlacement(c.env.DB, id, { ...info, ...input });
+  const updated = await updatePlacement(c.env.DB, c.get("workspaceId"), id, { ...info, ...input });
   return updated ? c.json(updated) : notFound(c);
 });
 
 admin.delete("/placements/:id", async (c) => {
   const id = parseId(c.req.param("id"));
-  return id && (await deletePlacement(c.env.DB, id)) ? c.body(null, 204) : notFound(c);
+  return id && (await deletePlacement(c.env.DB, c.get("workspaceId"), id)) ? c.body(null, 204) : notFound(c);
 });
 
 admin.post("/placements/:id/regenerate-link", async (c) => {
   const id = parseId(c.req.param("id"));
-  const token = id ? await regenerateToken(c.env.DB, id) : null;
-  return token ? c.json({ link: linkFor(c, token) }) : notFound(c);
+  const token = id ? await regenerateToken(c.env.DB, c.get("workspaceId"), id) : null;
+  if (!id || !token) return notFound(c);
+  const link = linkFor(c, token);
+  const p = await getPlacement(c.env.DB, c.get("workspaceId"), id);
+  const email = p ? await emailLink(c, p.studentEmail, p.studentName, link) : null;
+  return c.json({ link, ...(email ? { email } : {}) });
 });
 
 admin.post("/placements/:id/revoke-link", async (c) => {
   const id = parseId(c.req.param("id"));
-  return id && (await revokeLink(c.env.DB, id)) ? c.body(null, 204) : notFound(c);
+  return id && (await revokeLink(c.env.DB, c.get("workspaceId"), id)) ? c.body(null, 204) : notFound(c);
 });
 
 admin.post("/placements/:id/checklist", async (c) => {
@@ -107,7 +134,7 @@ admin.post("/placements/:id/checklist", async (c) => {
   if (!b.ok) return b.res;
   const entry = validateChecklistEntry(b.body);
   if (typeof entry === "string") return invalid(c, entry);
-  const item = await addChecklistItem(c.env.DB, id, entry);
+  const item = await addChecklistItem(c.env.DB, c.get("workspaceId"), id, entry);
   return item ? c.json(item, 201) : notFound(c);
 });
 
@@ -119,20 +146,20 @@ admin.patch("/placements/:id/checklist/:itemId", async (c) => {
   if (!b.ok) return b.res;
   const patch = validateChecklistPatch(b.body);
   if (typeof patch === "string") return invalid(c, patch);
-  const item = await updateChecklistItem(c.env.DB, id, itemId, patch, c.get("userEmail"));
+  const item = await updateChecklistItem(c.env.DB, c.get("workspaceId"), id, itemId, patch, await doneByLabel(c));
   return item ? c.json(item) : notFound(c);
 });
 
 admin.delete("/placements/:id/checklist/:itemId", async (c) => {
   const id = parseId(c.req.param("id"));
   const itemId = parseId(c.req.param("itemId"));
-  return id && itemId && (await deleteChecklistItem(c.env.DB, id, itemId)) ? c.body(null, 204) : notFound(c);
+  return id && itemId && (await deleteChecklistItem(c.env.DB, c.get("workspaceId"), id, itemId)) ? c.body(null, 204) : notFound(c);
 });
 
 admin.get("/placements/:id/onboarding", async (c) => {
   const id = parseId(c.req.param("id"));
-  if (!id || !(await getPlacement(c.env.DB, id))) return notFound(c);
-  const [t, progress, notes] = await Promise.all([getTemplate(c.env.DB), getAdminProgress(c.env.DB, id), getNotes(c.env.DB, id)]);
+  if (!id || !(await getPlacement(c.env.DB, c.get("workspaceId"), id))) return notFound(c);
+  const [t, progress, notes] = await Promise.all([getTemplate(c.env.DB, c.get("workspaceId")), getAdminProgress(c.env.DB, c.get("workspaceId"), id), getNotes(c.env.DB, id)]);
   const stored = new Map(progress.answers.map((a) => [a.questionId, a]));
   const answers: AdminAnswerRow[] = [];
   // Template order; answers for questions that are no longer in the template are omitted.
@@ -156,16 +183,16 @@ admin.get("/placements/:id/onboarding", async (c) => {
 
 admin.post("/placements/:id/steps/:stepId/complete", async (c) => {
   const id = parseId(c.req.param("id"));
-  if (!id || !(await getPlacement(c.env.DB, id))) return notFound(c);
+  if (!id || !(await getPlacement(c.env.DB, c.get("workspaceId"), id))) return notFound(c);
   const stepId = c.req.param("stepId");
-  const t = await getTemplate(c.env.DB);
+  const t = await getTemplate(c.env.DB, c.get("workspaceId"));
   if (!t.onboarding.categories.some((cat) => cat.steps.some((s) => s.id === stepId))) return notFound(c);
   await completeStep(c.env.DB, id, stepId, true, new Date());
   return c.body(null, 204);
 });
 
 admin.get("/question-stats", async (c) => {
-  const [t, counts] = await Promise.all([getTemplate(c.env.DB), getQuestionCounts(c.env.DB)]);
+  const [t, counts] = await Promise.all([getTemplate(c.env.DB, c.get("workspaceId")), getQuestionCounts(c.env.DB, c.get("workspaceId"))]);
   const stats: QuestionStat[] = [];
   for (const cat of t.onboarding.categories)
     for (const s of cat.steps)

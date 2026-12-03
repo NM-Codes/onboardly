@@ -29,6 +29,7 @@
     }
   },
   "include": [
+    "scripts",
     "src",
     "test",
     "vitest.config.ts",

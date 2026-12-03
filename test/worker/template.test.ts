@@ -1,17 +1,19 @@
 import { env } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
-import app from "../../src/worker/index";
+import { beforeEach, describe, expect, it } from "vitest";
+import { app } from "../../src/worker/index";
 import { validateOnboarding } from "../../src/worker/onboardingValidation";
 import type { TemplateDto } from "../../src/shared/types";
+import { BASE, loginAs } from "./auth-helper";
 
-const devEnv = { ...env, ENVIRONMENT: "development", DEV_ACCESS_EMAIL: "handler@example.com" };
-// Explicitly production: must not depend on a local .dev.vars file.
-const prodEnv = { ...env, ENVIRONMENT: "production", DEV_ACCESS_EMAIL: undefined };
-const call = (method: string, body?: unknown, e: object = devEnv) =>
+let auth: Record<string, string>;
+beforeEach(async () => {
+  auth = await loginAs();
+});
+const call = (method: string, body?: unknown) =>
   app.request(
-    "/api/admin/template",
-    { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) },
-    e,
+    `${BASE}/api/admin/template`,
+    { method, headers: auth, body: body === undefined ? undefined : JSON.stringify(body) },
+    env,
   );
 
 const full = (over: Partial<TemplateDto> = {}): TemplateDto => ({
@@ -104,7 +106,7 @@ describe("GET/PUT /api/admin/template", () => {
     expect((await call("PUT", { ...full(), companyName: 5 })).status).toBe(400);
     expect((await call("PUT", full({ checklist: [{ label: "", description: "" }] }))).status).toBe(400);
     expect((await call("PUT", full({ faq: [{ question: "q" } as never] }))).status).toBe(400);
-    const res = await app.request("/api/admin/template", { method: "PUT", body: "{nope", headers: { "Content-Type": "application/json" } }, devEnv);
+    const res = await app.request(`${BASE}/api/admin/template`, { method: "PUT", body: "{nope", headers: auth }, env);
     expect(res.status).toBe(400);
   });
 
@@ -198,9 +200,9 @@ describe("onboarding content", () => {
 });
 
 describe("auth", () => {
-  it("all /api/admin/* without JWT → 401 (production env)", async () => {
+  it("all /api/admin/* without a session → 401", async () => {
     for (const [m, p] of [["GET", "/api/admin/template"], ["PUT", "/api/admin/template"], ["GET", "/api/admin/nothing"]]) {
-      const res = await app.request(p!, { method: m }, prodEnv);
+      const res = await app.request(`${BASE}${p!}`, { method: m, headers: { Origin: BASE } }, env);
       expect(res.status).toBe(401);
     }
   });
