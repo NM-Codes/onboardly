@@ -11,6 +11,10 @@ if (!("ResizeObserver" in globalThis)) {
     disconnect() {}
   };
 }
+// user-event's arrow-key handling for radio groups needs CSS.escape, which jsdom lacks.
+if (!globalThis.CSS?.escape) {
+  globalThis.CSS = { ...globalThis.CSS, escape: (s: string) => s.replace(/[^\w-]/g, (c) => `\\${c}`) } as typeof CSS;
+}
 if (!window.matchMedia) {
   window.matchMedia = ((query: string) => ({
     matches: false, media: query, onchange: null,

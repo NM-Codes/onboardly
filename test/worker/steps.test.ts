@@ -69,10 +69,10 @@ describe("stepIsReady", () => {
     it(`requires ${type} questions to be correct`, () => {
       expect(stepIsReady([q("x", type)], {})).toBe(false);
       expect(
-        stepIsReady([q("x", type)], progress({ x: { attempts: 2, correct: false, answer: shaped[type], solution: null } })),
+        stepIsReady([q("x", type)], progress({ x: { attempts: 2, correct: false, answer: shaped[type], solution: null, explanation: "" } })),
       ).toBe(false);
       expect(
-        stepIsReady([q("x", type)], progress({ x: { attempts: 1, correct: true, answer: shaped[type], solution: null } })),
+        stepIsReady([q("x", type)], progress({ x: { attempts: 1, correct: true, answer: shaped[type], solution: null, explanation: "" } })),
       ).toBe(true);
     });
   }
@@ -80,7 +80,7 @@ describe("stepIsReady", () => {
     it(`lets a wrong ${type} question through after MAX_TRIES tries`, () => {
       expect(MAX_TRIES).toBe(3);
       const at = (attempts: number, answer: Answer | null = shaped[type]) =>
-        stepIsReady([q("x", type)], progress({ x: { attempts, correct: false, answer, solution: null } }));
+        stepIsReady([q("x", type)], progress({ x: { attempts, correct: false, answer, solution: null, explanation: "" } }));
       expect(at(MAX_TRIES - 1)).toBe(false);
       expect(at(MAX_TRIES)).toBe(true);
       expect(at(MAX_TRIES + 5)).toBe(true);
@@ -90,30 +90,30 @@ describe("stepIsReady", () => {
     });
   }
   it("does not let text through on tries alone", () => {
-    expect(stepIsReady([q("t", "text")], progress({ t: { attempts: MAX_TRIES, correct: false, answer: null, solution: null } }))).toBe(false);
+    expect(stepIsReady([q("t", "text")], progress({ t: { attempts: MAX_TRIES, correct: false, answer: null, solution: null, explanation: "" } }))).toBe(false);
   });
   it("is not ready when the stored answer shape does not match the question type", () => {
     const types: QuestionType[] = ["choice", "text", "match", "order"];
     for (const type of types) {
-      expect(stepIsReady([q("x", type)], progress({ x: { attempts: 1, correct: true, answer: null, solution: null } }))).toBe(false);
+      expect(stepIsReady([q("x", type)], progress({ x: { attempts: 1, correct: true, answer: null, solution: null, explanation: "" } }))).toBe(false);
       for (const other of types) {
         if (other === type) continue;
         expect(
-          stepIsReady([q("x", type)], progress({ x: { attempts: 1, correct: true, answer: shaped[other], solution: null } })),
+          stepIsReady([q("x", type)], progress({ x: { attempts: 1, correct: true, answer: shaped[other], solution: null, explanation: "" } })),
         ).toBe(false);
       }
     }
   });
   it("requires text questions to have an answer", () => {
     expect(stepIsReady([q("t", "text")], {})).toBe(false);
-    expect(stepIsReady([q("t", "text")], progress({ t: { attempts: 0, correct: false, answer: null, solution: null } }))).toBe(false);
+    expect(stepIsReady([q("t", "text")], progress({ t: { attempts: 0, correct: false, answer: null, solution: null, explanation: "" } }))).toBe(false);
     expect(
-      stepIsReady([q("t", "text")], progress({ t: { attempts: 1, correct: true, answer: { text: "Hi" }, solution: null } })),
+      stepIsReady([q("t", "text")], progress({ t: { attempts: 1, correct: true, answer: { text: "Hi" }, solution: null, explanation: "" } })),
     ).toBe(true);
   });
   it("requires all questions in the step", () => {
     const qs = [q("x", "choice"), q("t", "text")];
-    const p = progress({ x: { attempts: 1, correct: true, answer: { optionId: "o" }, solution: null } });
+    const p = progress({ x: { attempts: 1, correct: true, answer: { optionId: "o" }, solution: null, explanation: "" } });
     expect(stepIsReady(qs, p)).toBe(false);
   });
   it("does not treat inherited properties as progress", () => {

@@ -134,6 +134,62 @@ describe("AdminTemplate", () => {
     expect(screen.queryByDisplayValue("Handbook")).toBeNull();
   });
 
+  it("shows the onboarding steps editor and saves its edits with the rest of the template", async () => {
+    const user = userEvent.setup();
+    const onboarding = {
+      categories: [{ id: "k3f9", title: "Start", steps: [{ id: "w81m", title: "Welcome", body: "Hi", questions: [] }] }],
+    };
+    vi.mocked(getTemplate).mockResolvedValue(template({ onboarding }));
+    vi.mocked(putTemplate).mockImplementation(async (t) => t);
+    render(<AdminTemplate />);
+
+    const steps = await screen.findByRole("region", { name: "Onboarding steps" });
+    const title = within(steps).getByRole("textbox", { name: "Step 1.1 title" });
+    await user.clear(title);
+    await user.type(title, "Hello and welcome");
+    await user.click(screen.getByRole("button", { name: /save template/i }));
+
+    await waitFor(() => expect(putTemplate).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(putTemplate).mock.calls[0]![0].onboarding.categories[0]!.steps[0]!.title).toBe("Hello and welcome");
+  });
+
+  it("checks the onboarding steps before saving: lists the problems in an alert, marks the field and does not save", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getTemplate).mockResolvedValue(template());
+    render(<AdminTemplate />);
+    await screen.findByLabelText("Company name");
+
+    await user.click(screen.getByRole("button", { name: "Add category" }));
+    await user.click(screen.getByRole("button", { name: /save template/i }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/category 1/i);
+    expect(putTemplate).not.toHaveBeenCalled();
+    const field = screen.getByRole("textbox", { name: "Category 1 title" });
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+
+    // the alert links to the field and moves focus there
+    await user.click(within(alert).getByRole("link", { name: /category 1/i }));
+    expect(document.activeElement).toBe(field);
+
+    // fixing the field clears the problem and the template can be saved
+    vi.mocked(putTemplate).mockImplementation(async (t) => t);
+    await user.type(field, "Start");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /save template/i }));
+    await waitFor(() => expect(putTemplate).toHaveBeenCalledTimes(1));
+  });
+
+  it("shows the server's validation message for the onboarding steps in a role=alert", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getTemplate).mockResolvedValue(template());
+    vi.mocked(putTemplate).mockRejectedValue(new ApiError(400, 'question id "x1" is not unique'));
+    render(<AdminTemplate />);
+    await screen.findByLabelText("Company name");
+    await user.click(screen.getByRole("button", { name: /save template/i }));
+    expect((await screen.findByRole("alert")).textContent).toContain('question id "x1" is not unique');
+  });
+
   it("gives every field an accessible name and uses textareas for free text", async () => {
     vi.mocked(getTemplate).mockResolvedValue(template());
     render(<AdminTemplate />);

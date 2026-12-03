@@ -4,6 +4,9 @@ import {
   addChecklistItem, createPlacement, deleteChecklistItem, deletePlacement, getPlacement,
   listPlacements, regenerateToken, revokeLink, updateChecklistItem, updatePlacement,
 } from "../db/placements";
+import { MAX_TRIES } from "../../shared/steps";
+import type { AdminAnswerRow, AdminOnboardingDto, QuestionStat } from "../../shared/types";
+import { completeStep, getAdminProgress, getNotes, getQuestionCounts } from "../db/progress";
 import { getTemplate, saveTemplate } from "../db/template";
 import type { Env } from "../env";
 import {
@@ -67,7 +70,7 @@ admin.patch("/placements/:id", async (c) => {
   if (typeof b.body !== "object" || b.body === null || Array.isArray(b.body)) return invalid(c, "body must be an object");
 
   // Merge the patch over the stored values, then validate the whole result.
-  const { id: _id, linkRevokedAt: _r, checklist: _c, ...current } = existing;
+  const { id: _id, linkRevokedAt: _r, checklist: _c, stepsDone: _d, stepsTotal: _t, ...current } = existing;
   const merged = { ...current, ...(b.body as object) };
   const info = validateOnboardingInfo(merged);
   if (typeof info === "string") return invalid(c, info);
@@ -121,4 +124,51 @@ admin.delete("/placements/:id/checklist/:itemId", async (c) => {
   const id = parseId(c.req.param("id"));
   const itemId = parseId(c.req.param("itemId"));
   return id && itemId && (await deleteChecklistItem(c.env.DB, id, itemId)) ? c.body(null, 204) : notFound(c);
+});
+
+admin.get("/placements/:id/onboarding", async (c) => {
+  const id = parseId(c.req.param("id"));
+  if (!id || !(await getPlacement(c.env.DB, id))) return notFound(c);
+  const [t, progress, notes] = await Promise.all([getTemplate(c.env.DB), getAdminProgress(c.env.DB, id), getNotes(c.env.DB, id)]);
+  const stored = new Map(progress.answers.map((a) => [a.questionId, a]));
+  const answers: AdminAnswerRow[] = [];
+  // Template order; answers for questions that are no longer in the template are omitted.
+  for (const cat of t.onboarding.categories)
+    for (const s of cat.steps)
+      for (const q of s.questions) {
+        const a = stored.get(q.id);
+        if (!a) continue;
+        const gradable = q.type !== "text";
+        answers.push({
+          questionId: q.id, stepId: s.id, stepTitle: s.title, type: q.type, prompt: q.prompt,
+          attempts: a.attempts, correct: a.correct,
+          triesUsedUp: gradable && !a.correct && a.attempts >= MAX_TRIES,
+          firstTryCorrect: gradable ? a.firstTryCorrect : null,
+          answer: a.answer,
+        });
+      }
+  const dto: AdminOnboardingDto = { notes, completedStepIds: progress.completedStepIds, byHandlerStepIds: progress.byHandlerStepIds, answers };
+  return c.json(dto);
+});
+
+admin.post("/placements/:id/steps/:stepId/complete", async (c) => {
+  const id = parseId(c.req.param("id"));
+  if (!id || !(await getPlacement(c.env.DB, id))) return notFound(c);
+  const stepId = c.req.param("stepId");
+  const t = await getTemplate(c.env.DB);
+  if (!t.onboarding.categories.some((cat) => cat.steps.some((s) => s.id === stepId))) return notFound(c);
+  await completeStep(c.env.DB, id, stepId, true, new Date());
+  return c.body(null, 204);
+});
+
+admin.get("/question-stats", async (c) => {
+  const [t, counts] = await Promise.all([getTemplate(c.env.DB), getQuestionCounts(c.env.DB)]);
+  const stats: QuestionStat[] = [];
+  for (const cat of t.onboarding.categories)
+    for (const s of cat.steps)
+      for (const q of s.questions) {
+        const n = counts.get(q.id);
+        stats.push({ questionId: q.id, stepTitle: s.title, prompt: q.prompt, students: n?.students ?? 0, firstTryCorrect: q.type === "text" ? 0 : (n?.firstTryCorrect ?? 0) });
+      }
+  return c.json(stats);
 });

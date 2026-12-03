@@ -186,11 +186,16 @@ describe("GET /api/student/:token", () => {
     const raw = await (await student(token)).text();
     const v = JSON.parse(raw) as StudentViewDto;
     expect(v.progress.questions.q3!.solution).toEqual({ order: ["i1", "i2", "i3"] });
-    for (const q of ["q1", "q2", "q4"]) expect(v.progress.questions[q]!.solution, q).toBeNull();
+    // The explanation comes back with the solution, so a reload shows the same as the third try did.
+    expect(v.progress.questions.q3!.explanation).toBe("EXPL-Q3");
+    for (const q of ["q1", "q2", "q4"]) {
+      expect(v.progress.questions[q]!.solution, q).toBeNull();
+      expect(v.progress.questions[q]!.explanation, q).toBe("");
+    }
     // The match key (row → choice mapping) of the non-exhausted question never appears.
     expect(raw).not.toContain('"p1":"r1x"');
     expect(raw).not.toContain('"p2":"r2x"');
-    for (const leaked of ["correctOptionId", "explanation", "EXPL-", "rightId"]) expect(raw).not.toContain(leaked);
+    for (const leaked of ["correctOptionId", "EXPL-Q1", "EXPL-Q4", "EXPL-Q5", "rightId"]) expect(raw).not.toContain(leaked);
   });
 
   it("buildStudentView returns null (not a throw) when the placement has vanished", async () => {
@@ -223,8 +228,8 @@ describe("POST /api/student/:token/answers", () => {
     expect(await text.json()).toEqual({ correct: true, wrong: [], explanation: "", attempts: 1, attemptsLeft: MAX_ATTEMPTS - 1, solution: null } satisfies AnswerResult);
 
     const v = await view(token);
-    expect(v.progress.questions.q1).toEqual({ attempts: 2, correct: true, answer: { optionId: "o2" }, solution: null });
-    expect(v.progress.questions.q2).toEqual({ attempts: 1, correct: true, answer: { text: "Hello" }, solution: null });
+    expect(v.progress.questions.q1).toEqual({ attempts: 2, correct: true, answer: { optionId: "o2" }, solution: null, explanation: "" });
+    expect(v.progress.questions.q2).toEqual({ attempts: 1, correct: true, answer: { text: "Hello" }, solution: null, explanation: "" });
   });
 
   it("grades match and order and lists the wrong rows/items", async () => {
@@ -337,7 +342,7 @@ describe("POST /api/student/:token/answers", () => {
     q1.correctOptionId = "o1"; // even the key changes: a registered correct answer stays correct
     await putTemplate(template({ onboarding: t }));
 
-    expect((await view(token)).progress.questions.q1).toEqual({ attempts: 1, correct: true, answer: { optionId: "o2" }, solution: null });
+    expect((await view(token)).progress.questions.q1).toEqual({ attempts: 1, correct: true, answer: { optionId: "o2" }, solution: null, explanation: "" });
     // A later (now wrong) submission does not undo it.
     const again = (await (await answer(token, "q1", { optionId: "o2" })).json()) as AnswerResult;
     expect(again.correct).toBe(true);
@@ -466,7 +471,7 @@ describe("link failures and isolation", () => {
     await putNotes(b.token, "B's notes");
 
     const va = await view(a.token);
-    expect(va.progress.questions.q1).toEqual({ attempts: 1, correct: true, answer: { optionId: "o2" }, solution: null });
+    expect(va.progress.questions.q1).toEqual({ attempts: 1, correct: true, answer: { optionId: "o2" }, solution: null, explanation: "" });
     expect(va.notes).toBe("A's notes");
     expect(await attemptsOf(b.placement.id, "q1")).toBe(1);
     expect((await view(b.token)).progress.completedStepIds).toEqual([]);

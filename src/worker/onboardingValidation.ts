@@ -7,7 +7,8 @@ const MAX_OPTIONS = 10;
 const MAX_ROWS = 12;
 const MAX_BODY = 10_000;
 const MAX_SHORT = 500;
-const ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
+// Must not start with "_": those ids are reserved for the student pages (/_internship, /_notes, …).
+const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
 
 type Obj = Record<string, unknown>;
 type Result<T> = { value: T } | { error: string };

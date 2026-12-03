@@ -135,7 +135,7 @@ describe("validateOnboarding", () => {
   });
 
   it("rejects an id with illegal characters", () => {
-    for (const bad of ["", "a b", "a/b", "x".repeat(41), "å"]) {
+    for (const bad of ["", "a b", "a/b", "x".repeat(41), "å", "_notes", "-x"]) {
       expect(typeof validateOnboarding(doc([cat([], bad)]))).toBe("string");
     }
     expect(validateOnboarding(doc([cat([], "x".repeat(40))]))).not.toBeTypeOf("string");

@@ -69,7 +69,7 @@ export async function getStudentProgress(db: D1Database, placementId: number): P
   ]);
   const questions: Record<string, QuestionProgress> = {};
   for (const r of answers!.results as { question_id: string; value: string; attempts: number; correct_at: string | null }[]) {
-    questions[r.question_id] = { attempts: r.attempts, correct: r.correct_at !== null, answer: parseValue(r.value), solution: null };
+    questions[r.question_id] = { attempts: r.attempts, correct: r.correct_at !== null, answer: parseValue(r.value), solution: null, explanation: "" };
   }
   return { questions, completedStepIds: (steps!.results as { step_id: string }[]).map((r) => r.step_id) };
 }
@@ -98,4 +98,50 @@ export async function getNotes(db: D1Database, placementId: number): Promise<str
 
 export async function saveNotes(db: D1Database, placementId: number, text: string): Promise<void> {
   await db.prepare("UPDATE placements SET student_notes = ? WHERE id = ?").bind(text, placementId).run();
+}
+
+export interface AdminAnswerRecord {
+  questionId: string;
+  attempts: number;
+  correct: boolean;
+  firstTryCorrect: boolean;
+  answer: Answer | null;
+}
+
+/** Raw stored answers and completions for the handler view (question texts are joined in TypeScript from the live template). */
+export async function getAdminProgress(
+  db: D1Database,
+  placementId: number,
+): Promise<{ answers: AdminAnswerRecord[]; completedStepIds: string[]; byHandlerStepIds: string[] }> {
+  const [answers, steps] = await db.batch([
+    db
+      .prepare("SELECT question_id, value, attempts, correct_at, first_try_correct FROM step_answers WHERE placement_id = ? ORDER BY question_id")
+      .bind(placementId),
+    db.prepare("SELECT step_id, by_handler FROM step_completions WHERE placement_id = ? ORDER BY completed_at, step_id").bind(placementId),
+  ]);
+  const stepRows = steps!.results as { step_id: string; by_handler: number }[];
+  return {
+    answers: (answers!.results as { question_id: string; value: string; attempts: number; correct_at: string | null; first_try_correct: number | null }[]).map((r) => ({
+      questionId: r.question_id, attempts: r.attempts, correct: r.correct_at !== null,
+      firstTryCorrect: r.first_try_correct === 1, answer: parseValue(r.value),
+    })),
+    completedStepIds: stepRows.map((r) => r.step_id),
+    byHandlerStepIds: stepRows.filter((r) => r.by_handler === 1).map((r) => r.step_id),
+  };
+}
+
+/** Per question: how many students have a stored answer and how many were correct on the first try. */
+export async function getQuestionCounts(db: D1Database): Promise<Map<string, { students: number; firstTryCorrect: number }>> {
+  const { results } = await db
+    .prepare("SELECT question_id, COUNT(*) AS students, COALESCE(SUM(first_try_correct = 1), 0) AS first_try FROM step_answers GROUP BY question_id")
+    .all<{ question_id: string; students: number; first_try: number }>();
+  return new Map(results.map((r) => [r.question_id, { students: r.students, firstTryCorrect: r.first_try }]));
+}
+
+/** step_id lists per placement, for counting done steps against the current template. */
+export async function getCompletedStepsByPlacement(db: D1Database): Promise<Map<number, string[]>> {
+  const { results } = await db.prepare("SELECT placement_id, step_id FROM step_completions").all<{ placement_id: number; step_id: string }>();
+  const m = new Map<number, string[]>();
+  for (const r of results) m.set(r.placement_id, [...(m.get(r.placement_id) ?? []), r.step_id]);
+  return m;
 }

@@ -46,7 +46,7 @@ export function App() {
         <Route path="/admin/students" element={<AdminStudents />} />
         <Route path="/admin/students/:id" element={<AdminStudentDetail />} />
       </Route>
-      <Route path="/s/:token" element={<StudentView />} />
+      <Route path="/s/:token/:stepId?" element={<StudentView />} />
       <Route path="*" element={<Navigate to="/admin/template" replace />} />
     </Routes>
   );

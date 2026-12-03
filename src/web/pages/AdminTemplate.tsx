@@ -6,6 +6,8 @@ import { Button } from "@/components/motion/button/base";
 import { type ButtonState, StatefulButton } from "@/components/motion/button/stateful";
 import { Input } from "@/components/motion/input";
 import { AddButton, ListCard, Section, SelectField, TextArea } from "../components/form";
+import { OnboardingEditor } from "../components/OnboardingEditor";
+import { checkOnboarding } from "../lib/onboardingCheck";
 
 const LOCATIONS: { value: LocationType; label: string }[] = [
   { value: "onsite", label: "On-site" },
@@ -29,6 +31,10 @@ export function AdminTemplate() {
   const [saveState, setSaveState] = useState<ButtonState>("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState(false);
+  // Set by the first save attempt with problems in the onboarding steps; from then on they update as you type.
+  const [checkSteps, setCheckSteps] = useState(false);
+  const [focusProblems, setFocusProblems] = useState(false);
+  const problemsRef = useRef<HTMLDivElement>(null);
   const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const fetchTemplate = () => {
@@ -46,6 +52,14 @@ export function AdminTemplate() {
     fetchTemplate();
     return () => clearTimeout(resetTimer.current);
   }, []);
+
+  // After a blocked save, move focus to the list of problems (it is far from the Save button).
+  useEffect(() => {
+    if (!focusProblems) return;
+    problemsRef.current?.focus();
+    problemsRef.current?.scrollIntoView?.({ block: "center" });
+    setFocusProblems(false);
+  }, [focusProblems]);
 
   if (load.status === "loading") {
     return (
@@ -78,14 +92,23 @@ export function AdminTemplate() {
   const setResource = (i: number, patch: Partial<ResourceLink>) =>
     edit({ resources: draft.resources.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
 
+  const problems = checkSteps ? checkOnboarding(draft.onboarding) : [];
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!draft || saveState === "loading") return;
+    if (checkOnboarding(draft.onboarding).length > 0) {
+      setCheckSteps(true);
+      setFocusProblems(true);
+      setSavedAt(false);
+      return;
+    }
     clearTimeout(resetTimer.current);
     setSaveState("loading");
     setSaveError(null);
     try {
       setDraft(await putTemplate(draft));
+      setCheckSteps(false);
       setSaveState("success");
       setSavedAt(true);
     } catch (err) {
@@ -217,6 +240,47 @@ export function AdminTemplate() {
       <Section title="Glossary">
         <TextArea label="Glossary" value={draft.glossary} onChange={text("glossary")} rows={5} />
       </Section>
+
+      <Section
+        title="Onboarding steps"
+        hint="The student goes through these step by step. Changes reach every student at once, also those who have started."
+      >
+        <OnboardingEditor value={draft.onboarding} onChange={(onboarding) => edit({ onboarding })} showErrors={checkSteps} />
+      </Section>
+
+      {problems.length > 0 ? (
+        <div
+          ref={problemsRef}
+          tabIndex={-1}
+          role="alert"
+          aria-labelledby="steps-problems-title"
+          className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-destructive outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <h2 id="steps-problems-title" className="font-semibold">
+            {problems.length === 1 ? "Fix 1 problem in the onboarding steps to save" : `Fix ${problems.length} problems in the onboarding steps to save`}
+          </h2>
+          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm">
+            {problems.slice(0, 8).map((p) => (
+              <li key={p.fieldId + p.message}>
+                <a
+                  href={`#${p.fieldId}`}
+                  className="underline underline-offset-4"
+                  onClick={(ev) => {
+                    const el = document.getElementById(p.fieldId);
+                    if (!el) return;
+                    ev.preventDefault();
+                    el.focus();
+                    el.scrollIntoView?.({ block: "center" });
+                  }}
+                >
+                  {p.message}
+                </a>
+              </li>
+            ))}
+          </ul>
+          {problems.length > 8 ? <p className="mt-1 text-sm">…and {problems.length - 8} more, marked in the form.</p> : null}
+        </div>
+      ) : null}
 
       <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-4 border-t border-border bg-background/95 px-4 py-4 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border">
         <StatefulButton type="submit" state={saveState} loadingText="Saving" successText="Saved" errorText="Failed">

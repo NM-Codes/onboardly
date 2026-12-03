@@ -15,6 +15,7 @@ import { StatusBadge } from "../components/StatusBadge";
 import { StudentFields } from "../components/StudentFields";
 import { formatDate, formatDateTime, validateStudent } from "../lib/format";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
+import { OnboardingProgress } from "./admin/OnboardingProgress";
 
 const LOCATIONS = [
   { value: "onsite", label: "On-site" },
@@ -172,6 +173,10 @@ export function AdminStudentDetail() {
           {actionError}
         </p>
       ) : null}
+
+      <Section title="Onboarding progress">
+        <OnboardingProgress placementId={id} />
+      </Section>
 
       <form onSubmit={save} noValidate>
         <Section title="Student details">

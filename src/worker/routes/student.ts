@@ -59,7 +59,7 @@ async function shuffleSeed(db: D1Database, placementId: number): Promise<string>
 /**
  * Builds the student's view. Personal data from the placement, `company` and `onboarding` from the live
  * template. Explicit allow-list copy: nothing internal (id, e-mail, who ticked, answer keys) can leak by accident.
- * The only answer keys included are `progress.questions[id].solution` for exhausted, not-correct questions.
+ * The only answer keys included are `progress.questions[id].solution` (and its explanation) for exhausted, not-correct questions.
  * Returns null when the placement no longer exists (e.g. deleted between the token check and this read).
  */
 export async function buildStudentView(db: D1Database, placementId: number): Promise<StudentViewDto | null> {
@@ -95,17 +95,23 @@ const isGradable = (q: Question) => q.type !== "text";
 const triesExhausted = (q: Question, p: { attempts: number; correct: boolean } | undefined) =>
   isGradable(q) && p !== undefined && !p.correct && p.attempts >= MAX_TRIES;
 
-/** Copies progress and adds the solution only for gradable questions whose tries are used up without a correct answer. */
+/**
+ * Copies progress and adds the solution and explanation only for gradable questions whose tries are used up
+ * without a correct answer (the same the third try's AnswerResult revealed).
+ */
 function withSolutions(content: OnboardingContent, progress: StudentProgress): StudentProgress {
   const questions: StudentProgress["questions"] = {};
   for (const [id, p] of Object.entries(progress.questions)) {
-    questions[id] = { attempts: p.attempts, correct: p.correct, answer: p.answer, solution: null };
+    questions[id] = { attempts: p.attempts, correct: p.correct, answer: p.answer, solution: null, explanation: "" };
   }
   for (const c of content.categories)
     for (const s of c.steps)
       for (const q of s.questions) {
         const p = Object.hasOwn(questions, q.id) ? questions[q.id] : undefined;
-        if (p && triesExhausted(q, p)) p.solution = solutionFor(q);
+        if (p && q.type !== "text" && triesExhausted(q, p)) {
+          p.solution = solutionFor(q);
+          p.explanation = q.explanation;
+        }
       }
   return { questions, completedStepIds: [...progress.completedStepIds] };
 }

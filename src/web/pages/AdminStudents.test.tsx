@@ -18,7 +18,7 @@ const LINK = "https://onboardly.example.com/s/AbCdEfGhIjKlMnOpQrStUv";
 const placement = (over: Partial<PlacementDto> = {}): PlacementDto => ({
   id: 1, studentName: "Maja Lindqvist", studentEmail: "maja@example.com",
   startDate: "2026-01-12", endDate: "2026-03-20", project: "Build a thing", learningGoals: "", studentInfo: "",
-  school: "Chas Academy", programme: "Fullstack JavaScript",
+  school: "Chas Academy", programme: "Fullstack JavaScript", stepsDone: 0, stepsTotal: 0,
   companyName: "Chas Academy", companyInfo: "", companyWebsite: "https://chasacademy.se", resources: [],
   contactName: "", contactEmail: "", contactPhone: "", locationType: "onsite", address: "", schedule: "",
   supervisorInfo: "", preboardingInfo: "", firstDayInfo: "", firstWeekInfo: "", ongoingInfo: "", glossary: "", faq: [],
@@ -41,11 +41,13 @@ describe("AdminStudents list", () => {
     renderPage();
     expect(screen.getByRole("status").textContent).toMatch(/loading/i);
 
-    resolve([placement()]);
+    resolve([placement({ stepsDone: 3, stepsTotal: 8 })]);
     const link = await screen.findByRole("link", { name: /Maja Lindqvist/ });
     expect(link.getAttribute("href")).toBe("/admin/students/1");
     const row = link.closest("li")!;
-    expect(within(row).getByText(/1 of 2 done/i)).toBeTruthy();
+    expect(within(row).getByText("3 of 8 steps")).toBeTruthy();
+    // the onboarding steps replace the checklist counter in the list
+    expect(within(row).queryByText(/of 2 done/i)).toBeNull();
     expect(within(row).getByText(/12 Jan 2026/)).toBeTruthy();
   });
 
@@ -65,16 +67,17 @@ describe("AdminStudents list", () => {
     expect(within(row).getByText(/link active/i)).toBeTruthy();
   });
 
-  it("lists students with the most open items first", async () => {
-    const item = (id: number, done: boolean) => ({ id, label: `i${id}`, description: "", position: id, doneAt: done ? "2026-01-05T10:00:00.000Z" : null, doneBy: null });
+  it("lists students with the most open steps first", async () => {
     vi.mocked(listPlacements).mockResolvedValue([
-      placement({ id: 1, studentName: "Alla Klara", checklist: [item(1, true), item(2, true)] }),
-      placement({ id: 2, studentName: "Nils Nyss", checklist: [item(3, false), item(4, false)] }),
+      placement({ id: 1, studentName: "Alla Klara", stepsDone: 8, stepsTotal: 8, checklist: [] }),
+      placement({ id: 2, studentName: "Mitt Emellan", stepsDone: 5, stepsTotal: 8 }),
+      placement({ id: 3, studentName: "Nils Nyss", stepsDone: 0, stepsTotal: 8, checklist: [] }),
     ]);
     renderPage();
     await screen.findByRole("link", { name: /Nils Nyss/ });
-    const names = screen.getAllByRole("link").map((l) => l.textContent).filter((t) => /Alla|Nils/.test(t ?? ""));
-    expect(names).toEqual(["Nils Nyss", "Alla Klara"]);
+    const names = screen.getAllByRole("link").map((l) => l.textContent).filter((t) => /Alla|Nils|Mitt/.test(t ?? ""));
+    expect(names).toEqual(["Nils Nyss", "Mitt Emellan", "Alla Klara"]);
+    expect(within(screen.getByRole("link", { name: /Alla Klara/ }).closest("li")!).getByText("8 of 8 steps")).toBeTruthy();
   });
 
   it("sets a descriptive page title", async () => {

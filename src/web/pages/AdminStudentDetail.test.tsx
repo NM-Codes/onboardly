@@ -1,4 +1,4 @@
-import type { PlacementDto } from "@shared/types";
+import type { PlacementDto, TemplateDto } from "@shared/types";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -11,6 +11,7 @@ vi.mock("../api", async (orig) => ({
   getPlacement: vi.fn(), updatePlacement: vi.fn(), deletePlacement: vi.fn(),
   regenerateLink: vi.fn(), revokeLink: vi.fn(),
   addChecklistItem: vi.fn(), updateChecklistItem: vi.fn(), deleteChecklistItem: vi.fn(),
+  getTemplate: vi.fn(), getOnboardingProgress: vi.fn(), completeStepForStudent: vi.fn(),
 }));
 import * as api from "../api";
 
@@ -19,7 +20,7 @@ const LINK = "https://onboardly.example.com/s/NewTokenNewTokenNewTok";
 const placement = (over: Partial<PlacementDto> = {}): PlacementDto => ({
   id: 7, studentName: "Maja Lindqvist", studentEmail: "maja@example.com",
   startDate: "2026-01-12", endDate: "2026-03-20", project: "Build a thing", learningGoals: "Learn", studentInfo: "",
-  school: "Chas Academy", programme: "Fullstack JavaScript",
+  school: "Chas Academy", programme: "Fullstack JavaScript", stepsDone: 0, stepsTotal: 0,
   companyName: "Chas Academy", companyInfo: "", companyWebsite: "https://chasacademy.se", resources: [],
   contactName: "", contactEmail: "", contactPhone: "", locationType: "hybrid", address: "Main St 1", schedule: "9-17",
   supervisorInfo: "", preboardingInfo: "", firstDayInfo: "", firstWeekInfo: "", ongoingInfo: "", glossary: "", faq: [],
@@ -42,9 +43,25 @@ function renderPage() {
   );
 }
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(api.getTemplate).mockResolvedValue({
+    onboarding: { categories: [{ id: "k3f9", title: "Start", steps: [{ id: "w81m", title: "Welcome", body: "", questions: [] }] }] },
+  } as unknown as TemplateDto);
+  vi.mocked(api.getOnboardingProgress).mockResolvedValue({ notes: "Met my buddy", completedStepIds: [], byHandlerStepIds: [], answers: [] });
+});
 
 describe("AdminStudentDetail", () => {
+  it("shows the student's onboarding progress, notes and Let them continue on the page", async () => {
+    vi.mocked(api.getPlacement).mockResolvedValue(placement());
+    renderPage();
+    const section = await screen.findByRole("region", { name: "Onboarding progress" });
+    expect(await within(section).findByRole("heading", { name: "Welcome" })).toBeTruthy();
+    expect(within(section).getByText("Met my buddy")).toBeTruthy();
+    expect(within(section).getByRole("button", { name: "Let them continue: Welcome" })).toBeTruthy();
+    expect(api.getOnboardingProgress).toHaveBeenCalledWith(7);
+  });
+
   it("loads the student and shows fields and checklist with text status", async () => {
     vi.mocked(api.getPlacement).mockResolvedValue(placement());
     renderPage();

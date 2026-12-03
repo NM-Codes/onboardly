@@ -17,8 +17,8 @@ const EMPTY: PlacementInput = {
 };
 const errorMessage = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
 
-/** Open checklist items; the students who need the most attention are listed first. */
-const openCount = (p: PlacementDto) => p.checklist.filter((c) => c.doneAt === null).length;
+/** Onboarding steps not done yet; the students who need the most attention are listed first. */
+const openCount = (p: PlacementDto) => p.stepsTotal - p.stepsDone;
 
 export function AdminStudents() {
   useDocumentTitle("Students – Onboardly");
@@ -109,7 +109,6 @@ export function AdminStudents() {
         ) : (
           <ul className="flex flex-col gap-3">
             {[...placements].sort((x, y) => openCount(y) - openCount(x)).map((p) => {
-              const done = p.checklist.filter((c) => c.doneAt !== null).length;
               return (
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/60 p-4">
                   <div className="min-w-0">
@@ -125,9 +124,7 @@ export function AdminStudents() {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <span>
-                      {done} of {p.checklist.length} done
-                    </span>
+                    <StepsProgress done={p.stepsDone} total={p.stepsTotal} />
                     {p.linkRevokedAt ? <StatusBadge status="disabled" /> : <span className="text-muted-foreground">Link active</span>}
                   </div>
                 </li>
@@ -154,5 +151,19 @@ export function AdminStudents() {
       </form>
       </div>
     </div>
+  );
+}
+
+/** "x of y steps" with a small bar (the bar is decoration; the text carries the information). */
+function StepsProgress({ done, total }: { done: number; total: number }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span aria-hidden className="h-1.5 w-16 overflow-hidden rounded-full bg-border">
+        <span className="block h-full rounded-full bg-brand" style={{ width: total > 0 ? `${(done / total) * 100}%` : "0%" }} />
+      </span>
+      <span>
+        {done} of {total} steps
+      </span>
+    </span>
   );
 }

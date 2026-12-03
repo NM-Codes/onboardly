@@ -1,11 +1,14 @@
 import type {
-  ChecklistItem, OnboardingInfo, PlacementDto, PlacementInput, StudentViewDto, TemplateDto,
+  AdminOnboardingDto, Answer, AnswerResult, ChecklistItem, OnboardingInfo, PlacementDto, PlacementInput, QuestionStat,
+  StudentViewDto, TemplateDto,
 } from "@shared/types";
 
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** The server's `error` code (e.g. "link_invalid", "tries_exhausted"), when it sent one. */
+    public code?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -30,7 +33,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     const body = (data ?? {}) as { message?: string; error?: string };
     const fallback =
       res.status === 401 ? "You are not signed in." : "Something went wrong. Please try again.";
-    throw new ApiError(res.status, body.message ?? fallback);
+    throw new ApiError(res.status, body.message ?? fallback, body.error);
   }
   return data as T;
 }
@@ -62,5 +65,22 @@ export const updateChecklistItem = (id: number, itemId: number, patch: { label?:
 export const deleteChecklistItem = (id: number, itemId: number) =>
   request<void>(`${base(id)}/checklist/${itemId}`, { method: "DELETE" });
 
+/** The student's answers, completed steps and notes. Answers are listed only for questions still in the template. */
+export const getOnboardingProgress = (id: number) => request<AdminOnboardingDto>(`${base(id)}/onboarding`);
+/** "Let them continue": marks the step as completed by the handler (204). */
+export const completeStepForStudent = (id: number, stepId: string) =>
+  request<void>(`${base(id)}/steps/${encodeURIComponent(stepId)}/complete`, { method: "POST" });
+/** Per question in the template: how many students answered and how many got it right on the first try. */
+export const getQuestionStats = () => request<QuestionStat[]>("/api/admin/question-stats");
+
 /** Public (no login): the token in the path is the credential. A 404 means "link does not work" for any reason. */
-export const getStudentView = (token: string) => request<StudentViewDto>(`/api/student/${encodeURIComponent(token)}`);
+const studentBase = (token: string) => `/api/student/${encodeURIComponent(token)}`;
+export const getStudentView = (token: string) => request<StudentViewDto>(studentBase(token));
+/** Graded on the server; the result never contains the answer key unless the tries are used up. */
+export const postAnswer = (token: string, questionId: string, answer: Answer) =>
+  request<AnswerResult>(`${studentBase(token)}/answers`, json({ questionId, answer }));
+/** 204 when done; 409 when the step is locked or not ready yet. */
+export const completeStep = (token: string, stepId: string) =>
+  request<void>(`${studentBase(token)}/steps/${encodeURIComponent(stepId)}/complete`, { method: "POST" });
+export const saveNotes = (token: string, text: string) =>
+  request<void>(`${studentBase(token)}/notes`, { method: "PUT", body: JSON.stringify({ text }) });

@@ -1,5 +1,7 @@
 import type { ChecklistItem, OnboardingInfo, PlacementDto, PlacementInput } from "../../shared/types";
+import { flattenStepIds } from "../../shared/steps";
 import { generateToken, hashToken } from "../token";
+import { getCompletedStepsByPlacement } from "./progress";
 import { getTemplate, INFO_COLUMNS, infoToValues, rowToInfo } from "./template";
 
 const INPUT_COLUMNS = ["student_name", "student_email", "start_date", "end_date", "project", "learning_goals", "student_info", "school", "programme"] as const;
@@ -21,7 +23,7 @@ const toItem = (r: Row): ChecklistItem => ({
   doneBy: (r.done_by as string | null) ?? null,
 });
 
-function toPlacement(r: Row, checklist: ChecklistItem[]): PlacementDto {
+function toPlacement(r: Row, checklist: ChecklistItem[], stepsDone: number, stepsTotal: number): PlacementDto {
   return {
     ...rowToInfo(r),
     studentName: r.student_name as string,
@@ -36,12 +38,20 @@ function toPlacement(r: Row, checklist: ChecklistItem[]): PlacementDto {
     id: r.id as number,
     linkRevokedAt: (r.link_revoked_at as string | null) ?? null,
     checklist,
+    stepsDone,
+    stepsTotal,
   };
 }
 
 const ITEM_SELECT = "SELECT id, placement_id, label, description, position, done_at, done_by FROM checklist_items";
 
+/** Done steps are counted against the current template: steps that were removed from it do not count. */
+const countDone = (stepIds: ReadonlySet<string>, done: string[] | undefined) => (done ?? []).filter((id) => stepIds.has(id)).length;
+
 export async function listPlacements(db: D1Database): Promise<PlacementDto[]> {
+  const [template, completed] = await Promise.all([getTemplate(db), getCompletedStepsByPlacement(db)]);
+  const stepIds = flattenStepIds(template.onboarding);
+  const stepSet = new Set(stepIds);
   const [placements, items] = await db.batch([
     db.prepare(`${SELECT} ORDER BY start_date DESC, id DESC`),
     db.prepare(`${ITEM_SELECT} ORDER BY placement_id, position`),
@@ -52,16 +62,24 @@ export async function listPlacements(db: D1Database): Promise<PlacementDto[]> {
     list.push(toItem(r));
     byPlacement.set(r.placement_id as number, list);
   }
-  return (placements!.results as Row[]).map((r) => toPlacement(r, byPlacement.get(r.id as number) ?? []));
+  return (placements!.results as Row[]).map((r) => {
+    const id = r.id as number;
+    return toPlacement(r, byPlacement.get(id) ?? [], countDone(stepSet, completed.get(id)), stepIds.length);
+  });
 }
 
 export async function getPlacement(db: D1Database, id: number): Promise<PlacementDto | null> {
-  const [p, items] = await db.batch([
-    db.prepare(`${SELECT} WHERE id = ?`).bind(id),
-    db.prepare(`${ITEM_SELECT} WHERE placement_id = ? ORDER BY position`).bind(id),
+  const [p, items, done, template] = await Promise.all([
+    db.prepare(`${SELECT} WHERE id = ?`).bind(id).all<Row>(),
+    db.prepare(`${ITEM_SELECT} WHERE placement_id = ? ORDER BY position`).bind(id).all<Row>(),
+    db.prepare("SELECT step_id FROM step_completions WHERE placement_id = ?").bind(id).all<{ step_id: string }>(),
+    getTemplate(db),
   ]);
-  const row = p!.results[0] as Row | undefined;
-  return row ? toPlacement(row, (items!.results as Row[]).map(toItem)) : null;
+  const row = p.results[0];
+  if (!row) return null;
+  const stepIds = flattenStepIds(template.onboarding);
+  const stepSet = new Set(stepIds);
+  return toPlacement(row, items.results.map(toItem), countDone(stepSet, done.results.map((r) => r.step_id)), stepIds.length);
 }
 
 /** Copies the current template (fields + checklist) into a new placement, in one batch. */

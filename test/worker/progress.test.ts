@@ -165,8 +165,8 @@ describe("getStudentProgress", () => {
     await completeStep(env.DB, pid, "s1", false, now);
     expect(await getStudentProgress(env.DB, pid)).toEqual({
       questions: {
-        q1: { attempts: 1, correct: false, answer: { optionId: "b" }, solution: null },
-        q2: { attempts: 1, correct: true, answer: { order: ["x", "y"] }, solution: null },
+        q1: { attempts: 1, correct: false, answer: { optionId: "b" }, solution: null, explanation: "" },
+        q2: { attempts: 1, correct: true, answer: { order: ["x", "y"] }, solution: null, explanation: "" },
       },
       completedStepIds: ["s1"],
     });
@@ -175,7 +175,7 @@ describe("getStudentProgress", () => {
     await env.DB.prepare(
       "INSERT INTO step_answers (placement_id, question_id, value, attempts, correct_at, updated_at) VALUES (?, 'bad', '{bad', 3, 'x', 'x')",
     ).bind(pid).run();
-    expect((await getStudentProgress(env.DB, pid)).questions.bad).toEqual({ attempts: 3, correct: true, answer: null, solution: null });
+    expect((await getStudentProgress(env.DB, pid)).questions.bad).toEqual({ attempts: 3, correct: true, answer: null, solution: null, explanation: "" });
   });
   it("is empty for a fresh placement", async () => {
     expect(await getStudentProgress(env.DB, pid)).toEqual({ questions: {}, completedStepIds: [] });

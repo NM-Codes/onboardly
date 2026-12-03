@@ -115,6 +115,7 @@
   --primary: #162a2c;
   --primary-foreground: #fefcf6;
   --accent-green: #5e6c58;
+  --accent-green-light: #a9c4a0; /* green for icons on the dark sidebar (7.9:1 against #162a2c) */
   --destructive: #b3261e;
   --ring: #5e6c58;
 }
@@ -131,6 +132,7 @@
   --color-destructive: var(--destructive);
   --color-ring: var(--ring);
   --color-brand: var(--accent-green);
+  --color-brand-light: var(--accent-green-light);
 }
 
 @layer base {
@@ -144,6 +146,16 @@
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
+  }
+}
+
+/* Mobile menu drawer slides in from the left (only used under motion-safe). */
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
   }
 }
 

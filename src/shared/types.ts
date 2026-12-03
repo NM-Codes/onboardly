@@ -55,6 +55,9 @@ export interface PlacementDto extends OnboardingInfo, PlacementInput {
   id: number;
   linkRevokedAt: string | null;
   checklist: ChecklistItem[];
+  /** Completed steps that still exist in the current template, and the template's step count. */
+  stepsDone: number;
+  stepsTotal: number;
 }
 /** What the student's link returns. Personal data comes from the placement, `company` and `onboarding` from the live template. */
 export interface StudentViewDto {
@@ -181,8 +184,39 @@ export interface QuestionProgress {
   answer: Answer | null;
   // Filled only in the student view, for a gradable question whose tries are used up without a correct answer.
   solution: Answer | null;
+  // Filled with `solution`: the question's explanation, so a reload shows the same as the last try did. "" otherwise.
+  explanation: string;
 }
 export interface StudentProgress {
   questions: Record<string, QuestionProgress>;
   completedStepIds: string[];
+}
+
+/** One answered question as the handler sees it. Only questions still in the live template are listed. */
+export interface AdminAnswerRow {
+  questionId: string;
+  stepId: string;
+  stepTitle: string;
+  type: QuestionType;
+  prompt: string;
+  attempts: number;
+  correct: boolean;
+  /** Gradable question, not correct, and MAX_TRIES used: the student was allowed to continue anyway. */
+  triesUsedUp: boolean;
+  /** null for free text (not graded). */
+  firstTryCorrect: boolean | null;
+  answer: Answer | null;
+}
+export interface AdminOnboardingDto {
+  notes: string;
+  completedStepIds: string[];
+  byHandlerStepIds: string[];
+  answers: AdminAnswerRow[];
+}
+export interface QuestionStat {
+  questionId: string;
+  stepTitle: string;
+  prompt: string;
+  students: number;
+  firstTryCorrect: number;
 }
