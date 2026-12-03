@@ -29,7 +29,7 @@ export function AdminStudents() {
   const [formError, setFormError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [focusCreated, setFocusCreated] = useState(false);
-  const [created, setCreated] = useState<{ name: string; link: string } | null>(null);
+  const [created, setCreated] = useState<{ name: string; email: string; link: string } | null>(null);
 
   const load = () => {
     setLoadError(null);
@@ -56,7 +56,7 @@ export function AdminStudents() {
     setFormError(null);
     try {
       const { placement, link } = await createPlacement(form);
-      setCreated({ name: placement.studentName, link });
+      setCreated({ name: placement.studentName, email: placement.studentEmail, link });
       setFocusCreated(true);
       setPlacements((list) => [placement, ...(list ?? [])]);
       setForm(EMPTY);
@@ -77,10 +77,10 @@ export function AdminStudents() {
             Link for {created.name}
           </h2>
           <p className="mb-3 mt-1 text-sm text-muted-foreground">
-            Send this link to the student. It will not be shown again, so copy it now. If it is lost, create a new link on the
+            Send this link to the student by email. It will not be shown again. If it is lost, create a new link on the
             student's page.
           </p>
-          <CopyLink link={created.link} />
+          <CopyLink link={created.link} email={created.email} studentName={created.name} />
           <div className="mt-3">
             <Button type="button" variant="ghost" size="sm" onClick={() => setCreated(null)}>
               Hide link
@@ -135,7 +135,7 @@ export function AdminStudents() {
       </Section>
 
       <form onSubmit={create} noValidate>
-        <Section title="Add a student" hint="The student gets a copy of the current template. They do not need an account.">
+        <Section title="Add a student" hint="The student sees the shared onboarding and gets your template's contact, place and first-day details as a start. No account needed.">
           <StudentFields value={form} onChange={(patch) => { setForm({ ...form, ...patch }); setFormError(null); }} />
           {formError ? (
             <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-destructive">

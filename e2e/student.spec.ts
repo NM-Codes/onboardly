@@ -77,7 +77,7 @@ async function createStudent(page: Page, name: string, email: string) {
   await expect(panel.getByText(/will not be shown again/i)).toBeVisible();
   const link = (await panel.locator("p.font-mono").innerText()).trim();
   expect(link).toMatch(/\/s\/[A-Za-z0-9_-]{22}$/);
-  await page.getByRole("link", { name }).click();
+  await page.getByRole("link", { name, exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/students\/\d+$/);
   const id = new URL(page.url()).pathname.split("/").pop()!;
   return { link, id };
@@ -163,7 +163,7 @@ test.describe.serial("guided onboarding: handler writes it, student goes through
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(maja.link);
     await expect(page.getByText("0 of 2 steps")).toBeVisible();
 
-    await page.getByRole("link", { name: "Maja Lindqvist" }).click();
+    await page.getByRole("link", { name: "Maja Lindqvist", exact: true }).click();
     maja.id = new URL(page.url()).pathname.split("/").pop()!;
     expect(maja.id).toMatch(/^\d+$/);
   });

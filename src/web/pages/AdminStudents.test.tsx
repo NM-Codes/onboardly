@@ -137,8 +137,12 @@ describe("AdminStudents create", () => {
     await user.click(screen.getByRole("button", { name: /copy link/i }));
     expect(writeText).toHaveBeenCalledWith(LINK);
     expect(await screen.findByText(/copied/i)).toBeTruthy();
+    // the handler can also open their mail program with the link filled in
+    const mail = screen.getByRole("link", { name: /email link to maja lindqvist/i }).getAttribute("href") ?? "";
+    expect(mail.startsWith("mailto:maja@example.com?")).toBe(true);
+    expect(decodeURIComponent(mail)).toContain(LINK);
     // the new student appears in the list and the form is cleared
-    expect(screen.getByRole("link", { name: /Maja Lindqvist/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Maja Lindqvist" })).toBeTruthy();
     expect((screen.getByLabelText("Student name") as HTMLInputElement).value).toBe("");
   });
 

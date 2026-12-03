@@ -256,7 +256,7 @@ export function AdminStudentDetail() {
             <p className="text-sm text-muted-foreground">
               This is the new link. The old link no longer works. It will not be shown again, so copy it now.
             </p>
-            <CopyLink link={newLink} />
+            <CopyLink link={newLink} email={placement.studentEmail} studentName={placement.studentName} />
           </div>
         ) : null}
         <div className="flex flex-wrap gap-3">
