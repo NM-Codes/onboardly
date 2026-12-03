@@ -4,7 +4,7 @@ Onboarding for internship students. A coordinator writes the onboarding once, ad
 personal link. The student opens the link (no account needed) and is guided step by step: read a short text, answer
 a question, get feedback, continue.
 
-**Live:** https://onboardly.example.workers.dev — click **Try the demo** to get your own sandbox.
+**Live:** https://onboardly.enem-dev.workers.dev — click **Try the demo** to get your own sandbox.
 
 Built with one Cloudflare Worker (Hono) that serves a React app (Vite, Tailwind v4), a Cloudflare D1 database with
 raw SQL, and Cloudflare Cron for cleanup. The UI is in English. The example company is Chas Academy.

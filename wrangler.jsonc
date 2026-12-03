@@ -13,7 +13,7 @@
     {
       "binding": "DB",
       "database_name": "onboardly",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "3cbef9da-39df-4c7f-ad69-b464754b1718",
       "migrations_dir": "migrations"
     }
   ],
