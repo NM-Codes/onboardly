@@ -17,7 +17,7 @@ SET company_name    = 'Chas Academy',
     contact_email   = 'sara.lindqvist@example.com',
     contact_phone   = '+46 70 123 45 67',
     location_type   = 'hybrid',
-    address         = 'Stockholm office' || char(10) || 'Ask at the reception on the ground floor',
+    address         = 'Chas Academy, Stockholm office',
     schedule        = 'Monday to Friday, 09:00–17:00.' || char(10) || 'Stand-up every morning at 09:15. Remote days are agreed with your supervisor.',
     supervisor_info = 'Sara has time set aside in her calendar to coach you throughout the internship. Get in touch if anything is unclear.',
     preboarding_info = 'Tech and access' || char(10) || 'We set up your accounts and tools before you start. You will get an email when everything is ready.' || char(10) || char(10) || 'Agreement' || char(10) || 'You sign the NDA on your first day. You can find it under Links and documents.',
@@ -43,3 +43,244 @@ INSERT INTO template_checklist_items (label, description, position) VALUES
   ('Get access to your accounts', 'Email, chat, code repository and the project board.', 3),
   ('Set up your laptop', 'Install the tools listed in the welcome guide.', 4),
   ('Meet your supervisor', 'A short introduction call or coffee with Sara before you start.', 5);
+
+-- The guided onboarding: 4 categories, 8 steps, every question type at least once.
+-- Same content as seed/onboarding-sample.json (a test checks that they match and that it passes validation).
+-- Needs migration 0003 (npm run db:migrate:local) first.
+UPDATE template
+SET onboarding = '{
+    "categories": [
+      {
+        "id": "welcome",
+        "title": "Welcome",
+        "steps": [
+          {
+            "id": "about-us",
+            "title": "About Chas Academy",
+            "body": "Chas Academy trains developers for the tech industry.\n\n• We work in small, cross-functional teams\n• Students learn by building real products\n• You will be part of a team from day one",
+            "questions": [
+              {
+                "id": "q-about-1",
+                "type": "choice",
+                "prompt": "How do we mostly work?",
+                "options": [
+                  {
+                    "id": "o7kx",
+                    "text": "Alone, one task at a time"
+                  },
+                  {
+                    "id": "o2mq",
+                    "text": "In small, cross-functional teams"
+                  },
+                  {
+                    "id": "o9tw",
+                    "text": "Only in large departments"
+                  }
+                ],
+                "correctOptionId": "o2mq",
+                "explanation": "Teams are small and mix different skills."
+              }
+            ]
+          },
+          {
+            "id": "your-role",
+            "title": "Your role as an intern",
+            "body": "You are here to learn and contribute.\n\n• Ask questions early – nobody expects you to know everything\n• Your supervisor is your first contact\n• Share what you are working on in the daily stand-up",
+            "questions": [
+              {
+                "id": "q-role-1",
+                "type": "choice",
+                "prompt": "True or false: you should wait a few days before asking for help.",
+                "options": [
+                  {
+                    "id": "t4ra",
+                    "text": "True"
+                  },
+                  {
+                    "id": "f8zb",
+                    "text": "False"
+                  }
+                ],
+                "correctOptionId": "f8zb",
+                "explanation": "Ask early. It saves time for everyone."
+              },
+              {
+                "id": "q-role-2",
+                "type": "text",
+                "prompt": "What do you most want to learn during your internship?"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "how-we-work",
+        "title": "How we work",
+        "steps": [
+          {
+            "id": "tools",
+            "title": "Tools and communication",
+            "body": "These are the tools you will use every day.\n\n• Slack – quick questions and team chat\n• GitHub – code and pull requests\n• Google Calendar – meetings and stand-ups",
+            "questions": [
+              {
+                "id": "q-tools-1",
+                "type": "match",
+                "prompt": "Match each tool with what we use it for.",
+                "pairs": [
+                  {
+                    "id": "p-slack",
+                    "left": "Slack",
+                    "right": "Team chat",
+                    "rightId": "k9x2"
+                  },
+                  {
+                    "id": "p-github",
+                    "left": "GitHub",
+                    "right": "Code and pull requests",
+                    "rightId": "m3q7"
+                  },
+                  {
+                    "id": "p-cal",
+                    "left": "Google Calendar",
+                    "right": "Meetings",
+                    "rightId": "b8w1"
+                  }
+                ],
+                "explanation": "Slack for chat, GitHub for code, Calendar for meetings."
+              }
+            ]
+          },
+          {
+            "id": "daily-routine",
+            "title": "A normal day",
+            "body": "Most days follow the same rhythm.\n\n1. Check Slack and your calendar\n2. Stand-up with your team at 09:15\n3. Focused work on your task\n4. Push your work and write a short update",
+            "questions": [
+              {
+                "id": "q-day-1",
+                "type": "order",
+                "prompt": "Put the day in the right order.",
+                "items": [
+                  {
+                    "id": "d-check",
+                    "text": "Check Slack and your calendar"
+                  },
+                  {
+                    "id": "d-standup",
+                    "text": "Stand-up with your team"
+                  },
+                  {
+                    "id": "d-work",
+                    "text": "Focused work on your task"
+                  },
+                  {
+                    "id": "d-push",
+                    "text": "Push your work and write an update"
+                  }
+                ],
+                "explanation": "Start informed, sync with the team, work, then share."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "security",
+        "title": "Security and rules",
+        "steps": [
+          {
+            "id": "confidentiality",
+            "title": "Confidentiality",
+            "body": "Some information must stay inside the company.\n\n• Never share customer data outside our tools\n• Do not post code or screenshots publicly\n• If you are unsure, ask your supervisor",
+            "questions": [
+              {
+                "id": "q-conf-1",
+                "type": "choice",
+                "prompt": "You want to show a friend a screenshot of a customer project. What do you do?",
+                "options": [
+                  {
+                    "id": "c5n8",
+                    "text": "Post it on social media"
+                  },
+                  {
+                    "id": "z7t4",
+                    "text": "Ask your supervisor first"
+                  },
+                  {
+                    "id": "h2v6",
+                    "text": "Send it privately"
+                  }
+                ],
+                "correctOptionId": "z7t4",
+                "explanation": "Customer work is confidential. Always ask first."
+              }
+            ]
+          },
+          {
+            "id": "accounts",
+            "title": "Accounts and passwords",
+            "body": "Keep your accounts safe.\n\n• Use a password manager\n• Turn on two-factor login\n• Lock your screen when you leave",
+            "questions": [
+              {
+                "id": "q-acc-1",
+                "type": "choice",
+                "prompt": "True or false: it is fine to share your password with a teammate.",
+                "options": [
+                  {
+                    "id": "w4h6",
+                    "text": "True"
+                  },
+                  {
+                    "id": "r1j9",
+                    "text": "False"
+                  }
+                ],
+                "correctOptionId": "r1j9",
+                "explanation": "Never share passwords. Ask for your own access instead."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "getting-started",
+        "title": "Getting started",
+        "steps": [
+          {
+            "id": "first-week",
+            "title": "Your first week",
+            "body": "In your first week you will:\n\n• Meet your team and supervisor\n• Set up your computer and accounts\n• Pick up your first small task",
+            "questions": []
+          },
+          {
+            "id": "feedback",
+            "title": "Feedback and goals",
+            "body": "We follow up on your goals every second week.\n\n• Short check-in with your supervisor\n• You bring one thing that went well and one to improve",
+            "questions": [
+              {
+                "id": "q-fb-1",
+                "type": "choice",
+                "prompt": "How often do we follow up on your goals?",
+                "options": [
+                  {
+                    "id": "e3p5",
+                    "text": "Every second week"
+                  },
+                  {
+                    "id": "y6g2",
+                    "text": "Only at the end"
+                  },
+                  {
+                    "id": "u8c4",
+                    "text": "Never"
+                  }
+                ],
+                "correctOptionId": "e3p5",
+                "explanation": "A short check-in every second week."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }'
+WHERE id = 1;

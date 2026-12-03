@@ -1,14 +1,16 @@
 # Onboardly
 
-Onboarding for internship students. A coordinator writes a template (company info, phases,
+Onboarding for internship students. A coordinator writes a template (company info, the guided onboarding steps,
 checklist, FAQ), adds students and sends each one a personal link. The student opens the link, with no login, and
-sees their onboarding and the status of their checklist. The UI is in English. The example company in the
-development data is Chas Academy.
+is guided through the onboarding step by step: read a short text, answer a question or two, get told right or
+wrong, try again, then continue. The UI is in English. The example company in the development data is Chas Academy.
 
 - **Stack:** one Cloudflare Worker (Hono) that also serves the React app (Vite, Tailwind v4, beUI components),
   Cloudflare D1 with raw SQL, no ORM.
 - **Design and decisions:** [docs/superpowers/specs/2026-12-02-lia-onboarding-design.md](docs/superpowers/specs/2026-12-02-lia-onboarding-design.md)
-  and the plan in [docs/superpowers/plans/](docs/superpowers/plans/2026-12-02-lia-onboarding.md) (both in Swedish).
+  and the plan in [docs/superpowers/plans/](docs/superpowers/plans/2026-12-02-lia-onboarding.md); the guided onboarding in
+  [docs/superpowers/specs/2026-12-03-guided-onboarding-design.md](docs/superpowers/specs/2026-12-03-guided-onboarding-design.md)
+  and [its plan](docs/superpowers/plans/2026-12-03-guided-onboarding.md) (all in Swedish).
 
 > **Status:** nothing is deployed, and no production database exists or has been migrated. Everything below about
 > production describes what is still to be done.
@@ -18,16 +20,74 @@ development data is Chas Academy.
 ```bash
 npm install
 cp .dev.vars.example .dev.vars   # ENVIRONMENT=development + DEV_ACCESS_EMAIL, git-ignored
-npm run db:migrate:local         # creates the tables in the local D1
-npm run db:seed:local            # optional: Chas Academy as the example company in the template
+npm run db:migrate:local         # creates the tables in the local D1 (0001–0003)
+npm run db:seed:local            # optional: Chas Academy and a sample onboarding in the template
 npm run dev                      # http://localhost:5173
 ```
+
+The seed (`seed/dev-chas-academy.sql`) fills the single template row: company info, links, FAQ, glossary, the values
+new students are prefilled with (supervisor, place, schedule, first day), the checklist, and `template.onboarding`
+with a sample onboarding of **4 categories and 8 steps** that uses every question type. The same onboarding is in
+`seed/onboarding-sample.json`; a test (`test/worker/seed.test.ts`) checks that the two match and that the content passes
+the server's validation. The seed never touches students. Run it again at any time to reset the template; it only
+ever runs against the **local** database (no `--remote`). All text in it is sample content; replace it on the
+Template page.
 
 - Coordinator pages: `/admin/template` and `/admin/students`. Locally you are let in as `DEV_ACCESS_EMAIL`
   (no Cloudflare Access needed). This works **only** when `ENVIRONMENT=development`; in production the variable
   is ignored.
 - The student link is created under **Students**. It is shown only once, when the student is created or after
   **New link**. Only a hash of it is stored. Open the link in another browser window to see the student's view.
+
+## The guided onboarding
+
+Two layers, so the coordinator never writes the same thing twice:
+
+1. **Shared onboarding = the template.** Categories → steps → questions, plus company info, links and documents, FAQ
+   and glossary. Every student reads the live template: a change reaches all students at once, also those who have
+   started. Answers already given stay; a step that is done stays done.
+2. **Personal = on the student.** Dates, school and programme, supervisor, place, schedule, first day, project,
+   learning goals, "Also agreed" and the access & equipment checklist (a copy per student, ticked by the coordinator).
+   When a student is created, supervisor, place, schedule and first day are prefilled from the template.
+
+**The student** opens `/s/:token` and lands on **Home**: a greeting, **Start onboarding** (or **Continue where you
+left off**) and a card per category. Each step has its own address, `/s/:token/:stepId`. The sidebar (a one-line
+menu below 1024 px) shows every step as Completed, Current, Not started or Locked. Steps unlock in order and the
+server enforces it (answers and Continue for a locked step get `409`). A deep link to a locked or unknown step sends
+the student to their current step with "Please finish the earlier steps first." Three pages are always open:
+**Your internship** (`/_internship`, the personal part), **My notes** (`/_notes`, the student's own text, which the
+coordinator can read) and **Reference** (`/_reference`, company info, links, FAQ, glossary). Step ids therefore may not
+start with `_` (or `-`). After the last step the student sees "You're all set".
+
+**Question types:** multiple choice (`choice`, one correct option; true/false is a choice with two options), free
+text (`text`, not graded, done once a non-empty answer is saved), matching (`match`, one select per row; each pair has
+its own random `rightId`) and ordering (`order`, Move up / Move down, at least 3 items). Nothing needs dragging.
+
+**The 3-try rule:** every graded question is answered on the server against the live template. A wrong answer shows
+"Not quite · Try 2 of 3" and **Retry** (matching and ordering say which rows are wrong, never what is right).
+After the **3rd wrong try** the correct answer and the explanation are shown, the question counts as done and the
+student may continue: it is an onboarding, not an exam, and nobody gets stuck. **Continue** is enabled once every
+graded question is correct or has used its 3 tries and every free-text question is answered.
+
+**The answer key never reaches the student's browser:** `GET /api/student/:token` sends choices without
+`correctOptionId`, matching with shuffled right-hand texts and no link to the pairs, ordering shuffled (never in the
+right order), and no explanations. An explanation is sent once the question is answered correctly; the solution only
+once its 3 tries are used up.
+
+**The editor** (Template → Onboarding steps) adds, removes and reorders categories, steps, questions and rows with
+buttons. Ids are random and stable. The client checks the content before saving and lists the problems with links to
+the fields; the server validates it again (for example: exactly one correct option, at least 2 pairs, at least 3
+items, unique ids, size limits) so a student can never get stuck on a broken question.
+
+**Admin progress:** the student list shows "x of y steps". A student's page shows each step's status, the result of
+every question (correct on first try, needed n tries, used all 3 tries, not answered), free-text answers and notes,
+always as plain text. **Let them continue** (with a confirmation) marks a step as done for a student who is stuck.
+
+**Migration `0003_guided_onboarding.sql`** adds `template.onboarding` (JSON, default `{"categories":[]}`),
+`placements.student_notes`, and the tables `step_answers` (answer, tries, when correct, first try correct) and
+`step_completions` (one row per finished step, `by_handler = 1` when the coordinator let the student continue). The old
+template columns `supervisor_info`, `preboarding_info`, `first_week_info` and `ongoing_info` are left in the database but
+no longer used. Apply it locally with `npm run db:migrate:local`; it has **not** been applied to any production database.
 
 ## Branding (company logo)
 
@@ -40,7 +100,7 @@ at the top of the student page.
 - The footer credit ("Powered by ENEM" with a link) is `poweredBy` in `src/web/brand.ts`.
 - The company name (used as the logo's alt text, and as a text fallback if the image cannot load) is set in
   `src/web/brand.ts`.
-- The company's information that students read (about, contact, phases, FAQ) is edited on the **Template** page.
+- The company's information that students read (about, contact, onboarding steps, FAQ) is edited on the **Template** page.
 
 ## Commands
 
@@ -52,7 +112,7 @@ at the top of the student page.
 | `npm run build` | Production build into `dist/` |
 | `npx playwright test` | E2E against its own server on port 5199 with its own database (`.wrangler/e2e-state`) |
 | `npm run db:migrate:local` | Apply migrations to the **local** database |
-| `npm run db:seed:local` | Put Chas Academy into the local template |
+| `npm run db:seed:local` | Put Chas Academy and the sample onboarding into the local template |
 
 First time only: `npx playwright install chromium`. The E2E suite does not touch your dev data and can run while
 `npm run dev` is running.
@@ -68,6 +128,10 @@ Linting is not configured in this project.
 - The student page is sent with `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and
   `X-Robots-Tag: noindex`.
 - Free text is always rendered as text, never as HTML. Links must be `http(s)`.
+- The student link may write only its own answers and notes. Answers are graded on the server; the answer key and
+  explanations are never sent before they are earned (see above). A graded question takes at most 3 tries, and other
+  answers are capped per question; all text has size limits. Student writes use no cookie, so they are not open to
+  CSRF.
 
 ## Setting up Cloudflare Access (production, not done)
 
@@ -112,5 +176,8 @@ incorrectly rewritten import in `select.tsx`, and a few `!` assertions to satisf
 
 The app targets WCAG 2.2 AA. Every page has a skip link, its own page title, visible keyboard focus and text (not only
 colour) for every status. External links say that they open in a new tab. The student page has a section menu on small
-screens. The E2E suite runs axe on the student and handler pages and checks for horizontal scroll at 390, 820 and
-1280 px. Automated checks only cover part of WCAG, so please also try the pages with a keyboard and a screen reader.
+screens. Everything in the guided onboarding works with the keyboard alone (the E2E suite goes through a step that
+way); the sidebar marks the current step with `aria-current="step"` and says Locked/Completed in text; results are
+announced in a status region and focus moves to them. The E2E suite runs axe (no serious or critical violations) on
+Home, a step, Your internship, My notes, Reference, the mobile menu and the handler pages including the editor and a
+student's progress, and checks for horizontal scroll at 320, 390, 820 and 1280 px. Automated checks only cover part of WCAG, so please also try the pages with a keyboard and a screen reader.

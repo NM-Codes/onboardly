@@ -43,7 +43,7 @@ export const putTemplate = (t: TemplateDto) =>
   request<TemplateDto>("/api/admin/template", { method: "PUT", body: JSON.stringify(t) });
 
 /** Fields a handler can change on an existing placement. */
-export type PlacementPatch = Partial<PlacementInput & Pick<OnboardingInfo, "schedule" | "locationType" | "address">>;
+export type PlacementPatch = Partial<PlacementInput & Pick<OnboardingInfo, "schedule" | "locationType" | "address" | "firstDayInfo">>;
 
 const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 const base = (id: number) => `/api/admin/placements/${id}`;

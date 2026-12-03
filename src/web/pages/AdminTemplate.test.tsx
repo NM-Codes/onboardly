@@ -17,7 +17,7 @@ const template = (over: Partial<TemplateDto> = {}): TemplateDto => ({
   resources: [{ kind: "link", title: "Handbook", description: "Read first", url: "https://acme.example.com/h" }],
   contactName: "Sam", contactEmail: "sam@acme.example.com", contactPhone: "123",
   locationType: "hybrid", address: "Main St 1", schedule: "9-17",
-  supervisorInfo: "s", preboardingInfo: "p", firstDayInfo: "d", firstWeekInfo: "w", ongoingInfo: "o",
+  firstDayInfo: "d", 
   glossary: "Internship", faq: [{ question: "Dress code?", answer: "Casual" }],
   checklist: [{ label: "Sign NDA", description: "" }, { label: "Get laptop", description: "From IT" }],
   onboarding: { categories: [] },
@@ -26,8 +26,8 @@ const template = (over: Partial<TemplateDto> = {}): TemplateDto => ({
 
 const empty = (): TemplateDto => ({
   ...template(), companyName: "", companyInfo: "", companyWebsite: "", resources: [], contactName: "",
-  contactEmail: "", contactPhone: "", locationType: "onsite", address: "", schedule: "", supervisorInfo: "",
-  preboardingInfo: "", firstDayInfo: "", firstWeekInfo: "", ongoingInfo: "", glossary: "", faq: [], checklist: [],
+  contactEmail: "", contactPhone: "", locationType: "onsite", address: "", schedule: "", 
+  firstDayInfo: "", glossary: "", faq: [], checklist: [],
 });
 
 beforeEach(() => vi.resetAllMocks());
@@ -47,6 +47,16 @@ describe("AdminTemplate", () => {
     expect(screen.getByDisplayValue("Sign NDA")).toBeTruthy();
     expect(screen.getByDisplayValue("Dress code?")).toBeTruthy();
     expect(screen.getByDisplayValue("Handbook")).toBeTruthy();
+  });
+
+  it("no longer shows the four phase fields, keeps First day, and the intro is accurate", async () => {
+    vi.mocked(getTemplate).mockResolvedValue(template());
+    render(<AdminTemplate />);
+    await screen.findByLabelText("Company name");
+    for (const l of [/supervisor information/i, /preboarding/i, /first week/i, /during the placement/i]) expect(screen.queryByLabelText(l)).toBeNull();
+    expect(screen.getByRole("textbox", { name: "First day" })).toHaveProperty("value", "d");
+    expect(screen.queryByText(/does not change students who already exist/i)).toBeNull();
+    expect(screen.getByText(/steps and company information are shared/i)).toBeTruthy();
   });
 
   it("shows API errors in a role=alert", async () => {

@@ -32,10 +32,7 @@ export function validateOnboardingInfo(x: unknown): OnboardingInfo | string {
 
   const out: Record<string, unknown> = {};
   const shortKeys = ["companyName", "companyWebsite", "contactName", "contactEmail", "contactPhone"];
-  const textKeys = [
-    "companyInfo", "address", "schedule", "supervisorInfo", "preboardingInfo",
-    "firstDayInfo", "firstWeekInfo", "ongoingInfo", "glossary",
-  ];
+  const textKeys = ["companyInfo", "address", "schedule", "firstDayInfo", "glossary"];
   for (const k of shortKeys) {
     const v = str(x, k, MAX_SHORT);
     if (typeof v !== "string") return v.error;

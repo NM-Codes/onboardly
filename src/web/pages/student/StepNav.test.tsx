@@ -37,6 +37,13 @@ describe("StepNav", () => {
     expect(s3.textContent).toContain("Locked");
   });
 
+  it("gives each step an accessible name without a stray space before the comma", () => {
+    renderNav(props());
+    const nav = screen.getByRole("navigation", { name: "Onboarding steps" });
+    expect(within(nav).getByRole("link", { name: "1.1 Who are we?, Completed" })).toBeTruthy();
+    expect(within(nav).getByRole("link", { name: "1.2 Team & roles, Current" })).toBeTruthy();
+  });
+
   it("puts aria-current=step only on the active step", () => {
     renderNav(props({ activeId: "s1" }));
     const nav = screen.getByRole("navigation", { name: "Onboarding steps" });

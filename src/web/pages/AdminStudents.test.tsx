@@ -21,7 +21,7 @@ const placement = (over: Partial<PlacementDto> = {}): PlacementDto => ({
   school: "Chas Academy", programme: "Fullstack JavaScript", stepsDone: 0, stepsTotal: 0,
   companyName: "Chas Academy", companyInfo: "", companyWebsite: "https://chasacademy.se", resources: [],
   contactName: "", contactEmail: "", contactPhone: "", locationType: "onsite", address: "", schedule: "",
-  supervisorInfo: "", preboardingInfo: "", firstDayInfo: "", firstWeekInfo: "", ongoingInfo: "", glossary: "", faq: [],
+  firstDayInfo: "", glossary: "", faq: [],
   linkRevokedAt: null,
   checklist: [
     { id: 1, label: "Sign NDA", description: "", position: 0, doneAt: "2026-01-05T10:00:00.000Z", doneBy: "h@example.com" },

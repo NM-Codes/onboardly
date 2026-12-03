@@ -50,8 +50,8 @@ const onboarding = (): OnboardingContent => ({
 });
 const template = (o = onboarding()): TemplateDto => ({
   companyName: "Acme", companyInfo: "", companyWebsite: "", resources: [], contactName: "Sam", contactEmail: "sam@acme.example",
-  contactPhone: "", locationType: "onsite", address: "", schedule: "", supervisorInfo: "", preboardingInfo: "", firstDayInfo: "",
-  firstWeekInfo: "", ongoingInfo: "", glossary: "", faq: [], checklist: [], onboarding: o,
+  contactPhone: "", locationType: "onsite", address: "", schedule: "", firstDayInfo: "",
+  glossary: "", faq: [], checklist: [], onboarding: o,
 });
 const putTemplate = async (t: TemplateDto) => expect((await admin("PUT", "/template", t)).status).toBe(200);
 const onboardingOf = async (id: number) => (await (await admin("GET", `/placements/${id}/onboarding`)).json()) as AdminOnboardingDto;

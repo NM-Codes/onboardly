@@ -87,7 +87,7 @@ const onboarding = (): OnboardingContent => ({
 const template = (over: Partial<TemplateDto> = {}): TemplateDto => ({
   companyName: "Acme", companyInfo: "About Acme", companyWebsite: "https://acme.example", resources: [], contactName: "Sam",
   contactEmail: "sam@acme.example", contactPhone: "", locationType: "onsite", address: "Street 1", schedule: "9-17",
-  supervisorInfo: "", preboardingInfo: "", firstDayInfo: "Come at 9", firstWeekInfo: "", ongoingInfo: "", glossary: "", faq: [],
+  firstDayInfo: "Come at 9", glossary: "", faq: [],
   checklist: [{ label: "One", description: "" }],
   onboarding: onboarding(),
   ...over,
@@ -274,7 +274,10 @@ describe("POST /api/student/:token/answers", () => {
     for (const raw of ["{not json", "[]", "null", '{"answer":{"optionId":"o1"}}', '{"questionId":5,"answer":{}}']) {
       expect((await send("POST", `${token}/answers`, undefined, raw)).status, raw).toBe(400);
     }
-    const huge = await send("POST", `${token}/answers`, { questionId: "q2", answer: { text: "x".repeat(20_001) } });
+    const codeOf = async (q: string, a: unknown) => ((await (await answer(token, q, a)).json()) as { error: string }).error;
+    expect(await codeOf("unknown", { optionId: "o1" })).toBe("unknown_question");
+    expect(await codeOf("q1", { optionId: "nope" })).toBe("invalid_answer");
+    const huge = await send("POST", `${token}/answers`, { questionId: "q2", answer: { text: "x".repeat(65_001) } });
     expect(huge.status).toBe(413);
     expect(await attemptsOf(placement.id, "q1")).toBe(1);
     expect(await attemptsOf(placement.id, "q2")).toBe(1);

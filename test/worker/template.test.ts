@@ -28,11 +28,7 @@ const full = (over: Partial<TemplateDto> = {}): TemplateDto => ({
   locationType: "hybrid",
   address: "Main St 1",
   schedule: "Mon–Fri 9–17",
-  supervisorInfo: "Sam",
-  preboardingInfo: "Pre",
   firstDayInfo: "Day one",
-  firstWeekInfo: "Week one",
-  ongoingInfo: "Ongoing",
   glossary: "Internship – workplace learning",
   faq: [
     { question: "Dress code?", answer: "Casual" },
@@ -65,6 +61,17 @@ describe("GET/PUT /api/admin/template", () => {
     expect(put.status).toBe(200);
     expect(await put.json()).toEqual(t);
     expect(await (await call("GET")).json()).toEqual(t);
+  });
+
+  it("PUT no longer accepts or returns the four phase fields", async () => {
+    const t = full();
+    const withOld = { ...t, supervisorInfo: "x", preboardingInfo: "x", firstWeekInfo: "x", ongoingInfo: "x" };
+    const put = await call("PUT", withOld);
+    expect(put.status).toBe(200);
+    const body = (await put.json()) as Record<string, unknown>;
+    for (const k of ["supervisorInfo", "preboardingInfo", "firstWeekInfo", "ongoingInfo"]) expect(k in body).toBe(false);
+    const { supervisorInfo: _a, preboardingInfo: _b, firstWeekInfo: _c, ongoingInfo: _d, ...without } = withOld;
+    expect((await call("PUT", without)).status).toBe(200);
   });
 
   it("PUT replaces checklist items (shorter list, new order)", async () => {
@@ -165,6 +172,23 @@ describe("onboarding content", () => {
     const got = (await (await call("GET")).json()) as TemplateDto;
     expect(got.companyName).toBe("Acme AB");
     expect(got.onboarding).toEqual({ categories: [] });
+  });
+
+  it("PUT with onboarding content over 1,000,000 characters returns 400 and saves nothing", async () => {
+    await call("PUT", full());
+    const big = {
+      categories: Array.from({ length: 5 }, (_, c) => ({
+        id: `c${c}`,
+        title: `Cat ${c}`,
+        steps: Array.from({ length: 22 }, (_, i) => ({ id: `s${c}-${i}`, title: `Step ${i}`, body: "x".repeat(10_000), questions: [] })),
+      })),
+    } as TemplateDto["onboarding"];
+    const res = await call("PUT", full({ companyName: "Changed", onboarding: big }));
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string; message: string };
+    expect(body.message).toBe("Onboarding content is too large");
+    const got = (await (await call("GET")).json()) as TemplateDto;
+    expect(got.companyName).toBe("Acme AB");
   });
 
   it("PUT without onboarding returns 400", async () => {

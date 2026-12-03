@@ -33,7 +33,7 @@ const template = (over: Partial<TemplateDto> = {}): TemplateDto => ({
   resources: [{ kind: "link", title: "Handbook", description: "", url: "https://acme.example.com/h" }],
   contactName: "Sam", contactEmail: "sam@acme.example.com", contactPhone: "123",
   locationType: "remote", address: "", schedule: "9-17",
-  supervisorInfo: "s", preboardingInfo: "p", firstDayInfo: "d", firstWeekInfo: "w", ongoingInfo: "o",
+  firstDayInfo: "d", 
   glossary: "g", faq: [{ question: "Q?", answer: "A" }],
   checklist: [{ label: "One", description: "d1" }, { label: "Two", description: "" }],
   onboarding: { categories: [] },
@@ -69,6 +69,19 @@ describe("create", () => {
     const row = await env.DB.prepare("SELECT token_hash FROM placements WHERE id = ?").bind(placement.id).first<{ token_hash: string }>();
     expect(row?.token_hash).toBe(await hashToken(token));
     expect(JSON.stringify(placement)).not.toContain(token);
+  });
+
+  it("createPlacement prefills contact, place, address, schedule and first day from the template", async () => {
+    await call("PUT", "/template", template({
+      contactName: "Sam", contactEmail: "sam@acme.example.com", contactPhone: "123",
+      locationType: "hybrid", address: "Main St 1", schedule: "Mon 9-17", firstDayInfo: "Come at 9",
+    }));
+    const { placement } = await create();
+    expect(placement).toMatchObject({
+      contactName: "Sam", contactEmail: "sam@acme.example.com", contactPhone: "123",
+      locationType: "hybrid", address: "Main St 1", schedule: "Mon 9-17", firstDayInfo: "Come at 9",
+    });
+    expect("supervisorInfo" in placement).toBe(false);
   });
 
   it("later template changes do not affect an existing placement", async () => {

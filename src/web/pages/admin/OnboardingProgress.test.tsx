@@ -118,6 +118,7 @@ describe("OnboardingProgress", () => {
     render(<OnboardingProgress placementId={7} />);
 
     await user.click(await screen.findByRole("button", { name: "Let them continue: Welcome" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Yes, let them continue" }));
     expect(completeStepForStudent).toHaveBeenCalledWith(7, "w81m");
     await waitFor(() => expect(within(stepCard("Welcome")).getByText(/completed by you/i)).toBeTruthy());
     expect(screen.queryByRole("button", { name: "Let them continue: Welcome" })).toBeNull();
@@ -128,12 +129,29 @@ describe("OnboardingProgress", () => {
     expect(screen.getByText(/Welcome.*marked as done/i)).toBeTruthy();
   });
 
+  it("asks for confirmation before Let them continue; Cancel does nothing and returns focus", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getOnboardingProgress).mockResolvedValue(progress());
+    render(<OnboardingProgress placementId={7} />);
+    const trigger = await screen.findByRole("button", { name: "Let them continue: Welcome" });
+    await user.click(trigger);
+    expect(completeStepForStudent).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog.textContent).toMatch(/cannot be undone/i);
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Cancel" }));
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(completeStepForStudent).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Let them continue: Welcome" }));
+  });
+
   it("shows an error from Let them continue in a role=alert and keeps the button", async () => {
     const user = userEvent.setup();
     vi.mocked(getOnboardingProgress).mockResolvedValue(progress());
     vi.mocked(completeStepForStudent).mockRejectedValue(new ApiError(404, "Not found"));
     render(<OnboardingProgress placementId={7} />);
     await user.click(await screen.findByRole("button", { name: "Let them continue: Tools" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Yes, let them continue" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Not found");
     expect(screen.getByRole("button", { name: "Let them continue: Tools" })).toBeTruthy();
   });

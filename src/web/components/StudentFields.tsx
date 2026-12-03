@@ -22,7 +22,7 @@ export function StudentFields({
       </div>
       <TextArea label="Internship project" rows={3} value={value.project} onChange={(v) => onChange({ project: v })} />
       <TextArea label="Learning goals" rows={3} value={value.learningGoals} onChange={(v) => onChange({ learningGoals: v })} />
-      <TextArea label="About the student" rows={3} value={value.studentInfo} onChange={(v) => onChange({ studentInfo: v })} />
+      <TextArea label="Also agreed" rows={3} value={value.studentInfo} onChange={(v) => onChange({ studentInfo: v })} />
     </>
   );
 }

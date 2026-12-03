@@ -123,7 +123,7 @@ export function AdminTemplate() {
       <div>
         <h1 className="text-2xl font-semibold">Onboarding template</h1>
         <p className="mt-1 text-muted-foreground">
-          This is copied to every new student. Changing it later does not change students who already exist.
+          Onboarding steps and company information are shared: every student sees changes at once. Contact, place, schedule, first day and the checklist are only copied to students you add later.
         </p>
       </div>
 
@@ -175,12 +175,8 @@ export function AdminTemplate() {
         <TextArea label="Schedule" value={draft.schedule} onChange={text("schedule")} rows={3} />
       </Section>
 
-      <Section title="The four phases" hint="Free text, shown to the student phase by phase.">
-        <TextArea label="Supervisor information" value={draft.supervisorInfo} onChange={text("supervisorInfo")} />
-        <TextArea label="Preboarding (phase 1)" value={draft.preboardingInfo} onChange={text("preboardingInfo")} />
-        <TextArea label="First day (phase 2)" value={draft.firstDayInfo} onChange={text("firstDayInfo")} />
-        <TextArea label="First week (phase 3)" value={draft.firstWeekInfo} onChange={text("firstWeekInfo")} />
-        <TextArea label="During the placement and wrap-up (phase 4)" value={draft.ongoingInfo} onChange={text("ongoingInfo")} />
+      <Section title="First day" hint="Copied to each new student, who can then get their own version.">
+        <TextArea label="First day" value={draft.firstDayInfo} onChange={text("firstDayInfo")} />
       </Section>
 
       <Section title="Checklist" hint="Copied to each student. Handlers tick items off as they are done.">

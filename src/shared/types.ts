@@ -20,11 +20,7 @@ export interface OnboardingInfo {
   locationType: LocationType;
   address: string;
   schedule: string;
-  supervisorInfo: string;
-  preboardingInfo: string;
   firstDayInfo: string;
-  firstWeekInfo: string;
-  ongoingInfo: string; // free text per phase
   glossary: string;
   faq: FaqItem[];
 }

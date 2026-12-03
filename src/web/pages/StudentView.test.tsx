@@ -223,6 +223,19 @@ describe("StudentView errors", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Who are we?");
   });
 
+  it.each(["unknown_question", "invalid_answer"])("a 400 %s (question changed or removed) refetches silently and says the step was updated", async (code) => {
+    const user = userEvent.setup();
+    vi.mocked(getStudentView).mockResolvedValue(view());
+    vi.mocked(postAnswer).mockRejectedValue(new ApiError(400, "Something went wrong. Please try again.", code));
+    renderPage("/s/tok123/s1");
+    await h1();
+    await user.click(screen.getByRole("radio", { name: "Boats" }));
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    expect((await screen.findByText("This step was updated.")).closest('[role="status"]')).not.toBeNull();
+    expect(getStudentView).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Who are we?");
+  });
+
   it("a 404 link_invalid mid-session shows the neutral link-not-working page", async () => {
     const user = userEvent.setup();
     vi.mocked(getStudentView).mockResolvedValue(view());

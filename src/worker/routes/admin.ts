@@ -20,6 +20,8 @@ export const admin = new Hono<AdminApp>();
 
 type Ctx = Context<AdminApp>;
 const notFound = (c: Ctx) => c.json({ error: "not_found" }, 404);
+/** Upper bound for the stored onboarding JSON (characters). */
+const MAX_ONBOARDING_CHARS = 1_000_000;
 const invalid = (c: Ctx, message: string) => c.json({ error: "validation_failed", message }, 400);
 const linkFor = (c: Ctx, token: string) => `${new URL(c.req.url).origin}/s/${token}`;
 
@@ -41,6 +43,7 @@ admin.put("/template", async (c) => {
   if (!b.ok) return b.res;
   const t = validateTemplate(b.body);
   if (typeof t === "string") return invalid(c, t);
+  if (JSON.stringify(t.onboarding).length > MAX_ONBOARDING_CHARS) return invalid(c, "Onboarding content is too large");
   return c.json(await saveTemplate(c.env.DB, t));
 });
 

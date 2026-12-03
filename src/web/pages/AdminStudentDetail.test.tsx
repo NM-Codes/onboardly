@@ -23,7 +23,7 @@ const placement = (over: Partial<PlacementDto> = {}): PlacementDto => ({
   school: "Chas Academy", programme: "Fullstack JavaScript", stepsDone: 0, stepsTotal: 0,
   companyName: "Chas Academy", companyInfo: "", companyWebsite: "https://chasacademy.se", resources: [],
   contactName: "", contactEmail: "", contactPhone: "", locationType: "hybrid", address: "Main St 1", schedule: "9-17",
-  supervisorInfo: "", preboardingInfo: "", firstDayInfo: "", firstWeekInfo: "", ongoingInfo: "", glossary: "", faq: [],
+  firstDayInfo: "", glossary: "", faq: [],
   linkRevokedAt: null,
   checklist: [
     { id: 11, label: "Sign NDA", description: "", position: 0, doneAt: "2026-01-05T10:00:00.000Z", doneBy: "h@example.com" },
@@ -137,6 +137,24 @@ describe("AdminStudentDetail", () => {
     await user.click(screen.getByRole("button", { name: "Remove checklist item Get laptop" }));
     await waitFor(() => expect(api.deleteChecklistItem).toHaveBeenCalledWith(7, 12));
     await waitFor(() => expect(screen.queryByRole("checkbox", { name: /Get laptop/ })).toBeNull());
+  });
+
+  it("edits First day and Also agreed", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getPlacement).mockResolvedValue(placement({ firstDayInfo: "Come at 9", studentInfo: "Remote on Fridays" }));
+    vi.mocked(api.updatePlacement).mockResolvedValue(placement());
+    renderPage();
+    const first = await screen.findByLabelText("First day");
+    expect(first).toHaveProperty("value", "Come at 9");
+    expect(screen.queryByLabelText("About the student")).toBeNull();
+    const also = screen.getByLabelText("Also agreed");
+    expect(also).toHaveProperty("value", "Remote on Fridays");
+    await user.clear(first);
+    await user.type(first, "Meet at reception");
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() =>
+      expect(api.updatePlacement).toHaveBeenCalledWith(7, expect.objectContaining({ firstDayInfo: "Meet at reception", studentInfo: "Remote on Fridays" })),
+    );
   });
 
   it("saves edited fields with PATCH", async () => {

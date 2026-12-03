@@ -9,6 +9,7 @@ import { ApiError, completeStepForStudent, getOnboardingProgress, getTemplate } 
 
 const errorMessage = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
 const headingId = (stepId: string) => `progress-step-${stepId}`;
+const triggerId = (stepId: string) => `progress-continue-${stepId}`;
 
 type Data = { onboarding: OnboardingContent; progress: AdminOnboardingDto };
 type StepStatus = "completed" | "byHandler" | "inProgress" | "notStarted";
@@ -25,6 +26,9 @@ export function OnboardingProgress({ placementId }: { placementId: number }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
   const focusStep = useRef<string | null>(null);
+  const [confirmStep, setConfirmStep] = useState<{ id: string; title: string } | null>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const returnFocusTo = useRef<string | null>(null);
 
   const load = () => {
     setLoadError(null);
@@ -42,6 +46,16 @@ export function OnboardingProgress({ placementId }: { placementId: number }) {
     document.getElementById(headingId(focusStep.current))?.focus();
     focusStep.current = null;
   }, [data]);
+
+  // Focus the safe choice when the confirmation opens; on cancel, give focus back to the button that opened it.
+  useEffect(() => {
+    if (confirmStep) {
+      cancelRef.current?.focus();
+    } else if (returnFocusTo.current) {
+      document.getElementById(triggerId(returnFocusTo.current))?.focus();
+      returnFocusTo.current = null;
+    }
+  }, [confirmStep]);
 
   if (loadError) {
     return (
@@ -82,6 +96,7 @@ export function OnboardingProgress({ placementId }: { placementId: number }) {
 
   async function letContinue(stepId: string, title: string) {
     if (busyStep) return;
+    setConfirmStep(null);
     setBusyStep(stepId);
     setActionError(null);
     try {
@@ -157,20 +172,52 @@ export function OnboardingProgress({ placementId }: { placementId: number }) {
                         </h4>
                         <StepBadge status={status} />
                       </div>
-                      {!done ? (
+                      {!done && confirmStep?.id !== step.id ? (
                         <Button
+                          id={triggerId(step.id)}
                           type="button"
                           variant="outline"
                           size="sm"
                           aria-label={`Let them continue: ${step.title}`}
                           title="Mark this step as done so the student can go on"
                           disabled={busyStep !== null}
-                          onClick={() => letContinue(step.id, step.title)}
+                          onClick={() => setConfirmStep({ id: step.id, title: step.title })}
                         >
                           {busyStep === step.id ? "Saving…" : "Let them continue"}
                         </Button>
                       ) : null}
                     </div>
+                    {confirmStep?.id === step.id ? (
+                      <div
+                        role="alertdialog"
+                        aria-labelledby={`${triggerId(step.id)}-title`}
+                        aria-describedby={`${triggerId(step.id)}-desc`}
+                        className="mt-3 flex flex-col gap-3 rounded-xl border-2 border-foreground p-4"
+                      >
+                        <h5 id={`${triggerId(step.id)}-title`} className="font-semibold">
+                          Let the student continue past “{step.title}”?
+                        </h5>
+                        <p id={`${triggerId(step.id)}-desc`} className="text-sm">
+                          The step is marked as done without the student finishing it. This cannot be undone.
+                        </p>
+                        <div className="flex flex-wrap gap-3">
+                          <Button
+                            ref={cancelRef}
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                              returnFocusTo.current = step.id;
+                              setConfirmStep(null);
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                          <Button type="button" onClick={() => letContinue(step.id, step.title)}>
+                            Yes, let them continue
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
                     {step.questions.length > 0 ? (
                       <ul className="mt-3 flex flex-col divide-y divide-border">
                         {step.questions.map((q) => (

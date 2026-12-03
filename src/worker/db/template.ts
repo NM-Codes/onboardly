@@ -5,7 +5,7 @@ export const INFO_COLUMNS = [
   "company_name", "company_info", "company_website", "resources",
   "contact_name", "contact_email", "contact_phone",
   "location_type", "address", "schedule",
-  "supervisor_info", "preboarding_info", "first_day_info", "first_week_info", "ongoing_info",
+  "first_day_info",
   "glossary", "faq",
 ] as const;
 
@@ -14,7 +14,7 @@ export function infoToValues(i: OnboardingInfo): unknown[] {
     i.companyName, i.companyInfo, i.companyWebsite, JSON.stringify(i.resources),
     i.contactName, i.contactEmail, i.contactPhone,
     i.locationType, i.address, i.schedule,
-    i.supervisorInfo, i.preboardingInfo, i.firstDayInfo, i.firstWeekInfo, i.ongoingInfo,
+    i.firstDayInfo,
     i.glossary, JSON.stringify(i.faq),
   ];
 }
@@ -31,11 +31,7 @@ export function rowToInfo(r: Record<string, unknown>): OnboardingInfo {
     locationType: r.location_type as OnboardingInfo["locationType"],
     address: r.address as string,
     schedule: r.schedule as string,
-    supervisorInfo: r.supervisor_info as string,
-    preboardingInfo: r.preboarding_info as string,
     firstDayInfo: r.first_day_info as string,
-    firstWeekInfo: r.first_week_info as string,
-    ongoingInfo: r.ongoing_info as string,
     glossary: r.glossary as string,
     faq: JSON.parse(r.faq as string),
   };

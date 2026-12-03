@@ -142,6 +142,10 @@ export async function getQuestionCounts(db: D1Database): Promise<Map<string, { s
 export async function getCompletedStepsByPlacement(db: D1Database): Promise<Map<number, string[]>> {
   const { results } = await db.prepare("SELECT placement_id, step_id FROM step_completions").all<{ placement_id: number; step_id: string }>();
   const m = new Map<number, string[]>();
-  for (const r of results) m.set(r.placement_id, [...(m.get(r.placement_id) ?? []), r.step_id]);
+  for (const r of results) {
+    const steps = m.get(r.placement_id);
+    if (steps) steps.push(r.step_id);
+    else m.set(r.placement_id, [r.step_id]);
+  }
   return m;
 }

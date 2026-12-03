@@ -90,9 +90,11 @@ function NavList(props: StepNavProps & { onFollow: () => void }) {
               const content = (
                 <>
                   <Icon aria-hidden className={cn("size-4.5 shrink-0", state === "completed" && !active && "text-brand-light")} />
-                  <span className="sr-only">{`${ci + 1}.${si + 1} `}</span>
-                  <span className="min-w-0 flex-1 break-words">{s.title}</span>
-                  <span className="sr-only">{`, ${STATE_TEXT[state]}`}</span>
+                  <span className="min-w-0 flex-1 break-words">
+                    <span className="sr-only">{`${ci + 1}.${si + 1}`}</span>{" "}
+                    {s.title}
+                    <span className="sr-only">{`, ${STATE_TEXT[state]}`}</span>
+                  </span>
                 </>
               );
               return (

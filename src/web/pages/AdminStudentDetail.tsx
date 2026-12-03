@@ -111,7 +111,7 @@ export function AdminStudentDetail() {
         studentName: draft.studentName, studentEmail: draft.studentEmail, startDate: draft.startDate, endDate: draft.endDate,
         project: draft.project, learningGoals: draft.learningGoals, studentInfo: draft.studentInfo,
         school: draft.school, programme: draft.programme,
-        schedule: draft.schedule, locationType: draft.locationType, address: draft.address,
+        schedule: draft.schedule, firstDayInfo: draft.firstDayInfo, locationType: draft.locationType, address: draft.address,
       });
       setPlacement(updated);
       setDraft(updated);
@@ -191,6 +191,7 @@ export function AdminStudentDetail() {
             <Input label="Address" value={draft.address} onChange={(v) => edit({ address: v })} />
           </div>
           <TextArea label="Schedule" rows={3} value={draft.schedule} onChange={(v) => edit({ schedule: v })} />
+          <TextArea label="First day" rows={3} value={draft.firstDayInfo} onChange={(v) => edit({ firstDayInfo: v })} />
           {formError ? (
             <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-destructive">
               {formError}

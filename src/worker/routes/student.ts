@@ -16,7 +16,7 @@ const GRACE_DAYS = 7;
 const MAX_TOKEN_LENGTH = 64;
 const DAY_MS = 86_400_000;
 /** Request bodies are read as text and rejected above this many characters, before JSON.parse. */
-const MAX_BODY_CHARS = 20_000;
+const MAX_BODY_CHARS = 65_000;
 const MAX_NOTES = 10_000;
 
 const utcDay = (d: Date) => d.toISOString().slice(0, 10);
@@ -108,6 +108,7 @@ function withSolutions(content: OnboardingContent, progress: StudentProgress): S
     for (const s of c.steps)
       for (const q of s.questions) {
         const p = Object.hasOwn(questions, q.id) ? questions[q.id] : undefined;
+        // The q.type check narrows the type (text questions have no explanation); triesExhausted covers gradability at runtime.
         if (p && q.type !== "text" && triesExhausted(q, p)) {
           p.solution = solutionFor(q);
           p.explanation = q.explanation;
